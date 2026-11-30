@@ -1,9 +1,1 @@
-D:\personal-finance-hub\backend\src\test\java\com\personalfinancehub\common\money\MoneyTest.java
-D:\personal-finance-hub\backend\src\test\java\com\personalfinancehub\currency\application\FxRateServiceTest.java
-D:\personal-finance-hub\backend\src\test\java\com\personalfinancehub\HealthAndAuthIT.java
-D:\personal-finance-hub\backend\src\test\java\com\personalfinancehub\marketdata\application\MarketPriceServiceTest.java
-D:\personal-finance-hub\backend\src\test\java\com\personalfinancehub\platform\application\PlatformServiceTest.java
-D:\personal-finance-hub\backend\src\test\java\com\personalfinancehub\ProdHibernateDdlGuardTest.java
-D:\personal-finance-hub\backend\src\test\java\com\personalfinancehub\support\AbstractPostgresIT.java
-D:\personal-finance-hub\backend\src\test\java\com\personalfinancehub\user\api\AuthControllerWebMvcTest.java
-D:\personal-finance-hub\backend\src\test\java\com\personalfinancehub\user\application\UserServiceTest.java
+D:\personal-finance-hub\personal_finance_backend\src\test\java\com\personalfinancehub\PersonalFinanceHubApplicationTests.java

@@ -24,6 +24,41 @@ URL version `/v1`. Breaking changes increment version; additive fields allowed i
 | POST | `/api/v1/auth/logout` | session | Invalidate |
 | GET | `/api/v1/auth/me` | session | Current user |
 
+### Monthly income and expense summary
+
+`GET /api/v1/financial-transactions/summary/monthly?year=2026&month=3`
+returns totals, counts, and the month's income and expense entries in separate
+lists. Each entry uses the same fields as a financial transaction response.
+
+```json
+{
+  "year": 2026,
+  "month": 3,
+  "income": "5000.00",
+  "expense": "125.50",
+  "savings": "4874.50",
+  "incomeCount": 1,
+  "expenseCount": 1,
+  "incomeTransactions": [
+    {
+      "id": 1,
+      "transactionType": "INCOME",
+      "category": "SALARY",
+      "description": "Monthly salary",
+      "amount": "5000.00",
+      "currencyCode": "INR",
+      "transactionDate": "2026-03-05",
+      "paymentMethod": "BANK_TRANSFER",
+      "accountName": "Main account",
+      "notes": null,
+      "createdAt": "2026-03-05T10:00:00Z",
+      "updatedAt": "2026-03-05T10:00:00Z"
+    }
+  ],
+  "expenseTransactions": []
+}
+```
+
 ### POST `/api/v1/auth/register`
 
 ```json

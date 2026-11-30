@@ -7,6 +7,10 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 public class PersonalFinanceHubApplication {
 
     public static void main(String[] args) {
-        SpringApplication.run(PersonalFinanceHubApplication.class, args);
+
+        SpringApplication.run(
+                PersonalFinanceHubApplication.class,
+                args
+        );
     }
 }

@@ -1,9 +1,1 @@
-com\personalfinancehub\support\AbstractPostgresIT.class
-com\personalfinancehub\common\money\MoneyTest.class
-com\personalfinancehub\ProdHibernateDdlGuardTest.class
-com\personalfinancehub\user\application\UserServiceTest.class
-com\personalfinancehub\marketdata\application\MarketPriceServiceTest.class
-com\personalfinancehub\HealthAndAuthIT.class
-com\personalfinancehub\currency\application\FxRateServiceTest.class
-com\personalfinancehub\platform\application\PlatformServiceTest.class
-com\personalfinancehub\user\api\AuthControllerWebMvcTest.class
+com\personalfinancehub\PersonalFinanceHubApplicationTests.class
