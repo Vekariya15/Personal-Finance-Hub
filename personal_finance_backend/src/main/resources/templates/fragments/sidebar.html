@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<aside class="sidebar" id="app-sidebar" th:fragment="sidebar(activePage)">
+    <a class="brand" th:href="@{/income}" aria-label="Personal Finance Hub home">
+        <span class="brand-mark" aria-hidden="true">PF</span>
+        <span class="brand-name">Finance<span>Hub</span></span>
+    </a>
+    <div class="sidebar-section-label">WORKSPACE</div>
+    <nav class="sidebar-nav" aria-label="Main navigation">
+        <a class="nav-link" th:href="@{/income}" th:classappend="${activePage == 'income'} ? ' is-active' : ''"
+           th:attr="aria-current=${activePage == 'income'} ? 'page' : null">
+            <span class="nav-icon income-icon" aria-hidden="true">↗</span>
+            <span>Income</span>
+        </a>
+        <a class="nav-link" th:href="@{/expenses}" th:classappend="${activePage == 'expenses'} ? ' is-active' : ''"
+           th:attr="aria-current=${activePage == 'expenses'} ? 'page' : null">
+            <span class="nav-icon expense-icon" aria-hidden="true">↘</span>
+            <span>Expenses</span>
+        </a>
+    </nav>
+    <div class="sidebar-bottom">
+        <div class="sidebar-help-mark" aria-hidden="true">i</div>
+        <div>
+            <strong>Your money, clearly.</strong>
+            <span>Track every day with confidence.</span>
+        </div>
+    </div>
+</aside>
+</body>
+</html>

@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<header class="topbar" th:fragment="header(title)">
+    <div class="topbar-title">
+        <button class="mobile-menu-button" type="button" aria-label="Open navigation" aria-controls="app-sidebar">
+            <span aria-hidden="true">☰</span>
+        </button>
+        <div>
+            <p class="eyebrow">PERSONAL FINANCE</p>
+            <h1 th:text="${title}">Income</h1>
+        </div>
+    </div>
+    <div class="topbar-context">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span>Finance overview</span>
+    </div>
+</header>
+</body>
+</html>

@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#172554">
+    <title>Income | Personal Finance Hub</title>
+    <link rel="stylesheet" th:href="@{/css/finance.css}">
+    <script th:src="@{/js/finance.js}" defer></script>
+    <script th:src="@{/js/income.js}" defer></script>
+</head>
+<body data-transaction-type="INCOME" data-page-title="Income" data-page-kind="income">
+<div class="app-shell">
+    <div class="sidebar-backdrop" aria-hidden="true"></div>
+    <div th:replace="~{fragments/sidebar :: sidebar('income')}"></div>
+    <main class="main-content">
+        <div th:replace="~{fragments/header :: header('Income')}"></div>
+        <div class="page-content">
+            <section class="welcome-row" aria-labelledby="welcome-title">
+                <div>
+                    <p class="eyebrow">YOUR CASH FLOW</p>
+                    <h2 id="welcome-title">Income, in focus.</h2>
+                    <p class="welcome-copy">Keep track of what you earn and see how it adds up.</p>
+                </div>
+                <a class="button button-primary" href="#transaction-form">
+                    <span aria-hidden="true">＋</span> Add income
+                </a>
+            </section>
+
+            <section class="summary-grid" aria-label="Income summary">
+                <article class="summary-card summary-card-total">
+                    <div class="summary-card-top">
+                        <span class="summary-icon income-icon" aria-hidden="true">↗</span>
+                        <span class="summary-period">ALL TIME</span>
+                    </div>
+                    <p class="summary-label">Total income</p>
+                    <p class="summary-amount income-text" id="all-time-total" aria-live="polite">—</p>
+                    <p class="summary-caption">Across all recorded income</p>
+                </article>
+                <article class="summary-card">
+                    <div class="summary-card-top">
+                        <span class="summary-icon income-icon" aria-hidden="true">▦</span>
+                        <label class="summary-period" for="summary-month">MONTHLY</label>
+                    </div>
+                    <p class="summary-label">Income this month</p>
+                    <p class="summary-amount income-text" id="monthly-total" aria-live="polite">—</p>
+                    <p class="summary-caption" id="monthly-caption">Selected month</p>
+                </article>
+                <article class="summary-card">
+                    <div class="summary-card-top">
+                        <span class="summary-icon neutral-icon" aria-hidden="true">#</span>
+                        <span class="summary-period">THIS MONTH</span>
+                    </div>
+                    <p class="summary-label">Income entries</p>
+                    <p class="summary-amount" id="monthly-count" aria-live="polite">—</p>
+                    <p class="summary-caption">Recorded transactions</p>
+                </article>
+            </section>
+
+            <section class="content-grid">
+                <article class="panel form-panel" id="transaction-form">
+                    <div class="panel-heading">
+                        <div>
+                            <p class="eyebrow">INCOME DETAILS</p>
+                            <h2 id="form-heading">Add income</h2>
+                        </div>
+                        <span class="panel-heading-icon income-icon" aria-hidden="true">＋</span>
+                    </div>
+                    <p class="panel-description">Add a new income entry to your records.</p>
+                    <div class="form-error" id="form-error" role="alert" hidden></div>
+                    <form id="finance-form" novalidate>
+                        <div class="form-field">
+                            <label for="description">Description <span class="required-mark">*</span></label>
+                            <input id="description" name="description" type="text" maxlength="150" placeholder="e.g. Monthly salary" required>
+                            <span class="field-error" data-error-for="description"></span>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-field">
+                                <label for="amount">Amount <span class="required-mark">*</span></label>
+                                <div class="input-with-prefix">
+                                    <span aria-hidden="true">₹</span>
+                                    <input id="amount" name="amount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0.00" required>
+                                </div>
+                                <span class="field-error" data-error-for="amount"></span>
+                            </div>
+                            <div class="form-field">
+                                <label for="transaction-date">Date <span class="required-mark">*</span></label>
+                                <input id="transaction-date" name="transactionDate" type="date" required>
+                                <span class="field-error" data-error-for="transactionDate"></span>
+                            </div>
+                        </div>
+                        <div class="form-field">
+                            <label for="category">Category <span class="required-mark">*</span></label>
+                            <select id="category" name="category" required>
+                                <option value="">Loading categories…</option>
+                            </select>
+                            <span class="field-error" data-error-for="category"></span>
+                        </div>
+                        <div class="form-field">
+                            <label for="payment-method">Payment method</label>
+                            <select id="payment-method" name="paymentMethod">
+                                <option value="">Select a method</option>
+                                <option value="CASH">Cash</option>
+                                <option value="UPI">UPI</option>
+                                <option value="BANK_TRANSFER">Bank transfer</option>
+                                <option value="CREDIT_CARD">Credit card</option>
+                                <option value="DEBIT_CARD">Debit card</option>
+                                <option value="CHEQUE">Cheque</option>
+                                <option value="OTHER">Other</option>
+                            </select>
+                        </div>
+                        <div class="form-field">
+                            <label for="account-name">Account name</label>
+                            <input id="account-name" name="accountName" type="text" maxlength="100" placeholder="e.g. Main account">
+                        </div>
+                        <div class="form-field">
+                            <label for="notes">Notes <span class="optional-label">Optional</span></label>
+                            <textarea id="notes" name="notes" maxlength="1000" rows="3" placeholder="Add any useful details…"></textarea>
+                        </div>
+                        <div class="form-actions">
+                            <button class="button button-primary button-submit" id="submit-button" type="submit" disabled>
+                                <span class="button-spinner" aria-hidden="true"></span>
+                                <span id="submit-label">Save income</span>
+                            </button>
+                            <button class="button button-quiet" id="cancel-edit" type="button" hidden>Cancel edit</button>
+                        </div>
+                    </form>
+                </article>
+
+                <section class="panel history-panel" aria-labelledby="history-heading">
+                    <div class="panel-heading history-heading-row">
+                        <div>
+                            <p class="eyebrow">YOUR RECORDS</p>
+                            <h2 id="history-heading">Income history</h2>
+                        </div>
+                        <span class="result-count" id="result-count" aria-live="polite">— entries</span>
+                    </div>
+                    <div class="filter-bar">
+                        <div class="filter-field month-filter">
+                            <label for="summary-month">Summary month</label>
+                            <input id="summary-month" type="month" aria-label="Select month for summary">
+                        </div>
+                        <div class="filter-field">
+                            <label for="filter-from-date">From</label>
+                            <input id="filter-from-date" type="date">
+                        </div>
+                        <div class="filter-field">
+                            <label for="filter-to-date">To</label>
+                            <input id="filter-to-date" type="date">
+                        </div>
+                        <div class="filter-field category-filter">
+                            <label for="filter-category">Category</label>
+                            <select id="filter-category">
+                                <option value="">All categories</option>
+                            </select>
+                        </div>
+                        <button class="button button-secondary filter-button" id="apply-filters" type="button">Apply filters</button>
+                        <button class="button button-quiet reset-button" id="reset-filters" type="button">Reset</button>
+                    </div>
+                    <div class="table-wrap">
+                        <table class="transaction-table">
+                            <thead>
+                            <tr>
+                                <th scope="col">Transaction</th>
+                                <th scope="col">Category</th>
+                                <th scope="col">Date</th>
+                                <th scope="col">Account / method</th>
+                                <th scope="col" class="amount-column">Amount</th>
+                                <th scope="col"><span class="visually-hidden">Actions</span></th>
+                            </tr>
+                            </thead>
+                            <tbody id="transaction-list">
+                            <tr><td class="table-message" colspan="6"><span class="loading-spinner" aria-hidden="true"></span> Loading income…</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="empty-state" id="empty-state" hidden>
+                        <span class="empty-state-icon income-icon" aria-hidden="true">↗</span>
+                        <h3>No income found</h3>
+                        <p>Add your first income entry or change the selected filters.</p>
+                        <a class="button button-secondary" href="#transaction-form">Add income</a>
+                    </div>
+                    <div class="list-error" id="list-error" role="alert" hidden></div>
+                </section>
+            </section>
+
+            <div class="toast-region" id="toast-region" role="status" aria-live="polite" aria-atomic="true"></div>
+            <div th:replace="~{fragments/footer :: footer}"></div>
+        </div>
+    </main>
+</div>
+</body>
+</html>

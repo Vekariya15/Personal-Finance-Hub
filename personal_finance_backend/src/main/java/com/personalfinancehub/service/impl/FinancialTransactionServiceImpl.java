@@ -12,27 +12,43 @@ import com.personalfinancehub.mapper.FinancialTransactionMapper;
 import com.personalfinancehub.repository.FinancialTransactionRepository;
 import com.personalfinancehub.service.FinancialTransactionService;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-
 import java.time.LocalDate;
 import java.time.YearMonth;
-
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
+/**
+ * Implements transaction validation, persistence, and summary calculations.
+ */
 @Service
 @Transactional(readOnly = true)
 public class FinancialTransactionServiceImpl
         implements FinancialTransactionService {
 
+    private static final Logger logger =
+            LoggerFactory.getLogger(FinancialTransactionServiceImpl.class);
+
     private final FinancialTransactionRepository transactionRepository;
 
     private final FinancialTransactionMapper transactionMapper;
 
+    /**
+     * Creates the service with its persistence and mapping dependencies.
+     *
+     * @param transactionRepository transaction persistence operations
+     * @param transactionMapper entity and response mapper
+     */
     public FinancialTransactionServiceImpl(
             FinancialTransactionRepository transactionRepository,
             FinancialTransactionMapper transactionMapper) {
@@ -41,10 +57,15 @@ public class FinancialTransactionServiceImpl
         this.transactionMapper = transactionMapper;
     }
 
-    // --------------------------------------------------
-    // GET ALL TRANSACTIONS WITH FILTERS
-    // --------------------------------------------------
-
+    /**
+     * Retrieves active transactions matching the supplied optional filters.
+     *
+     * @param type optional transaction type
+     * @param category optional transaction category
+     * @param fromDate optional inclusive start date
+     * @param toDate optional inclusive end date
+     * @return matching transactions ordered by date and identifier descending
+     */
     @Override
     public List<FinancialTransactionResponse> getTransactions(
             TransactionType type,
@@ -52,40 +73,74 @@ public class FinancialTransactionServiceImpl
             LocalDate fromDate,
             LocalDate toDate) {
 
+        logger.debug("Loading transactions with the supplied filters");
         validateDateRange(fromDate, toDate);
 
-        return transactionRepository.findFilteredTransactions(
-                    type,
-                    category,
-                    fromDate,
-                    toDate
-                )
+        Specification<FinancialTransaction> specification =
+                (root, query, criteriaBuilder) -> {
+                    List<jakarta.persistence.criteria.Predicate> predicates =
+                            new ArrayList<>();
+
+                    predicates.add(criteriaBuilder.isFalse(root.get("deleted")));
+                    if (type != null) {
+                        predicates.add(criteriaBuilder.equal(
+                                root.get("transactionType"), type));
+                    }
+                    if (category != null) {
+                        predicates.add(criteriaBuilder.equal(
+                                root.get("category"), category));
+                    }
+                    if (fromDate != null) {
+                        predicates.add(criteriaBuilder.greaterThanOrEqualTo(
+                                root.get("transactionDate"), fromDate));
+                    }
+                    if (toDate != null) {
+                        predicates.add(criteriaBuilder.lessThanOrEqualTo(
+                                root.get("transactionDate"), toDate));
+                    }
+                    return criteriaBuilder.and(
+                            predicates.toArray(
+                                    jakarta.persistence.criteria.Predicate[]::new));
+                };
+
+        List<FinancialTransactionResponse> transactions =
+                transactionRepository.findAll(
+                                specification,
+                                Sort.by(
+                                        Sort.Order.desc("transactionDate"),
+                                        Sort.Order.desc("id")))
                 .stream()
                 .map(transactionMapper::toResponse)
                 .toList();
+        logger.debug("Loaded {} matching transactions", transactions.size());
+        return transactions;
     }
 
-    // --------------------------------------------------
-    // GET TRANSACTION BY ID
-    // --------------------------------------------------
-
+    /**
+     * Retrieves one active transaction by its identifier.
+     *
+     * @param id transaction identifier
+     * @return the matching transaction response
+     */
     @Override
     public FinancialTransactionResponse getTransactionById(Long id) {
-
+        logger.debug("Loading financial transaction id={}", id);
         FinancialTransaction transaction = findActiveTransaction(id);
-
         return transactionMapper.toResponse(transaction);
     }
 
-    // --------------------------------------------------
-    // CREATE TRANSACTION
-    // --------------------------------------------------
-
+    /**
+     * Validates and persists a new transaction.
+     *
+     * @param request transaction data
+     * @return the created transaction response
+     */
     @Override
     @Transactional
     public FinancialTransactionResponse createTransaction(
             SaveFinancialTransactionRequest request) {
 
+        logger.debug("Creating financial transaction");
         validateTransactionRequest(request);
 
         FinancialTransaction transaction =
@@ -94,19 +149,24 @@ public class FinancialTransactionServiceImpl
         FinancialTransaction savedTransaction =
                 transactionRepository.save(transaction);
 
+        logger.info("Created financial transaction id={}", savedTransaction.getId());
         return transactionMapper.toResponse(savedTransaction);
     }
 
-    // --------------------------------------------------
-    // UPDATE TRANSACTION
-    // --------------------------------------------------
-
+    /**
+     * Validates and updates an existing active transaction.
+     *
+     * @param id transaction identifier
+     * @param request replacement transaction data
+     * @return the updated transaction response
+     */
     @Override
     @Transactional
     public FinancialTransactionResponse updateTransaction(
             Long id,
             SaveFinancialTransactionRequest request) {
 
+        logger.debug("Updating financial transaction id={}", id);
         validateTransactionRequest(request);
 
         FinancialTransaction existingTransaction =
@@ -120,34 +180,39 @@ public class FinancialTransactionServiceImpl
         FinancialTransaction updatedTransaction =
                 transactionRepository.save(existingTransaction);
 
+        logger.info("Updated financial transaction id={}", id);
         return transactionMapper.toResponse(updatedTransaction);
     }
 
-    // --------------------------------------------------
-    // DELETE TRANSACTION
-    // --------------------------------------------------
-
+    /**
+     * Soft-deletes an active transaction without removing its database record.
+     *
+     * @param id transaction identifier
+     */
     @Override
     @Transactional
     public void deleteTransaction(Long id) {
-
+        logger.debug("Soft-deleting financial transaction id={}", id);
         FinancialTransaction transaction = findActiveTransaction(id);
 
-        // Soft delete instead of permanently deleting financial data.
         transaction.setDeleted(true);
-
         transactionRepository.save(transaction);
+        logger.info("Soft-deleted financial transaction id={}", id);
     }
 
-    // --------------------------------------------------
-    // GET MONTHLY FINANCIAL SUMMARY
-    // --------------------------------------------------
-
+    /**
+     * Calculates income, expenses, savings, and transaction counts for a month.
+     *
+     * @param year summary year
+     * @param month summary month, from 1 through 12
+     * @return monthly totals and matching transactions
+     */
     @Override
     public MonthlyFinancialSummaryResponse getMonthlySummary(
             int year,
             int month) {
 
+        logger.debug("Calculating monthly summary for {}-{}", year, month);
         YearMonth yearMonth = YearMonth.of(year, month);
 
         LocalDate startDate = yearMonth.atDay(1);
@@ -192,7 +257,8 @@ public class FinancialTransactionServiceImpl
                         endDate
                 );
 
-        return new MonthlyFinancialSummaryResponse(
+        MonthlyFinancialSummaryResponse summary =
+                new MonthlyFinancialSummaryResponse(
                 year,
                 month,
                 formatAmount(income),
@@ -203,33 +269,46 @@ public class FinancialTransactionServiceImpl
                 incomeTransactions,
                 expenseTransactions
         );
+        logger.debug("Calculated monthly summary for {}-{}", year, month);
+        return summary;
     }
 
-    // --------------------------------------------------
-    // GET CATEGORIES BY TRANSACTION TYPE
-    // --------------------------------------------------
-
+    /**
+     * Returns categories associated with the requested transaction type.
+     *
+     * @param type transaction type
+     * @return categories available for that type
+     * @throws IllegalArgumentException if the type is missing
+     */
     @Override
     public List<FinancialCategory> getCategories(
             TransactionType type) {
 
+        logger.debug("Loading categories for transaction type={}", type);
         if (type == null) {
             throw new IllegalArgumentException(
                     "Transaction type is required"
             );
         }
 
-        return Arrays.stream(FinancialCategory.values())
+        List<FinancialCategory> categories = Arrays.stream(FinancialCategory.values())
                 .filter(category ->
                         category.getTransactionType() == type
                 )
                 .toList();
+        logger.debug("Loaded {} categories for transaction type={}",
+                categories.size(), type);
+        return categories;
     }
 
-    // --------------------------------------------------
-    // PRIVATE HELPER METHODS
-    // --------------------------------------------------
-
+    /**
+     * Finds an active transaction after validating its identifier.
+     *
+     * @param id transaction identifier
+     * @return the active transaction
+     * @throws IllegalArgumentException if the identifier is not positive
+     * @throws ResourceNotFoundException if no active transaction exists
+     */
     private FinancialTransaction findActiveTransaction(Long id) {
 
         if (id == null || id <= 0) {
@@ -247,6 +326,12 @@ public class FinancialTransactionServiceImpl
                 );
     }
 
+    /**
+     * Checks required fields, category ownership, and monetary precision.
+     *
+     * @param request transaction data to validate
+     * @throws IllegalArgumentException if the request is invalid
+     */
     private void validateTransactionRequest(
             SaveFinancialTransactionRequest request) {
 
@@ -290,6 +375,13 @@ public class FinancialTransactionServiceImpl
         }
     }
 
+    /**
+     * Ensures a supplied inclusive date range is chronologically valid.
+     *
+     * @param fromDate optional range start
+     * @param toDate optional range end
+     * @throws IllegalArgumentException if the start is after the end
+     */
     private void validateDateRange(
             LocalDate fromDate,
             LocalDate toDate) {
@@ -303,6 +395,12 @@ public class FinancialTransactionServiceImpl
         }
     }
 
+    /**
+     * Formats a monetary amount with two decimal places.
+     *
+     * @param amount amount to format
+     * @return plain decimal representation with two fractional digits
+     */
     private String formatAmount(BigDecimal amount) {
 
         return amount
