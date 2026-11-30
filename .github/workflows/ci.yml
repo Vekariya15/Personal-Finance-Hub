@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    paths:
+      - "personal-finance-hub/**"
+      - ".github/workflows/ci.yml"
+  pull_request:
+    paths:
+      - "personal-finance-hub/**"
+      - ".github/workflows/ci.yml"
+
+defaults:
+  run:
+    working-directory: personal-finance-hub
+
+jobs:
+  backend:
+    name: Backend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: personal-finance-hub/backend/pom.xml
+      - name: Test
+        working-directory: personal-finance-hub/backend
+        run: ./mvnw -B test
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: personal-finance-hub/frontend/package-lock.json
+      - name: Test and build
+        working-directory: personal-finance-hub/frontend
+        run: |
+          npm ci
+          npm test
+          npm run build
