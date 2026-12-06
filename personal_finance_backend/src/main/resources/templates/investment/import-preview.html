@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#172554">
+    <title>Review import | Personal Finance Hub</title>
+    <link rel="stylesheet" th:href="@{/css/finance.css}">
+    <link rel="stylesheet" th:href="@{/css/investment.css}">
+    <script th:src="@{/js/investment.js}" defer></script>
+</head>
+<body data-page-kind="investment-preview">
+<div class="app-shell">
+    <div class="sidebar-backdrop" aria-hidden="true"></div>
+    <div th:replace="~{fragments/sidebar :: sidebar('investment')}"></div>
+    <main class="main-content">
+        <div th:replace="~{fragments/header :: header('Review holdings import')}"></div>
+        <div class="page-content investment-content">
+            <section class="welcome-row investment-welcome">
+                <div>
+                    <p class="eyebrow">IMPORT REVIEW</p>
+                    <h2>Review before saving</h2>
+                    <p class="welcome-copy">Fix rows that need review, then confirm the valid rows to add them to your holdings.</p>
+                </div>
+                <a class="button button-secondary" th:href="@{/investments/upload}">Upload another file</a>
+            </section>
+            <div class="investment-notice" id="preview-message" role="alert" hidden></div>
+            <section class="panel investment-panel" id="import-summary">
+                <div class="investment-loading">Loading import preview…</div>
+            </section>
+            <section class="panel investment-panel">
+                <div class="investment-panel-heading">
+                    <div><p class="eyebrow">ROW VALIDATION</p><h2>Parsed holdings</h2></div>
+                    <button class="button button-primary" id="confirm-import" type="button" disabled>Add valid holdings</button>
+                </div>
+                <p class="panel-description">Use Edit on a row to correct missing or mismatched values. Rows still marked Needs review will be skipped.</p>
+                <div class="table-wrap">
+                    <table class="transaction-table investment-table preview-table">
+                        <thead><tr><th scope="col">Row</th><th scope="col">Symbol / asset</th><th scope="col">Market</th><th scope="col">Quantity</th><th scope="col">Avg. price</th><th scope="col">Invested</th><th scope="col">Market value</th><th scope="col">Validation / actions</th></tr></thead>
+                        <tbody id="preview-rows"><tr><td class="table-message" colspan="8">Loading preview…</td></tr></tbody>
+                    </table>
+                </div>
+            </section>
+            <div th:replace="~{fragments/footer :: footer}"></div>
+        </div>
+    </main>
+</div>
+</body>
+</html>

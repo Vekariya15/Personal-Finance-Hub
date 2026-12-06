@@ -11,6 +11,7 @@ import org.springframework.data.repository.query.Param;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Optional;
+import java.util.List;
 
 /**
  * Provides persistence operations for financial transactions.
@@ -26,6 +27,16 @@ public interface FinancialTransactionRepository
      * @return the active transaction, if present
      */
     Optional<FinancialTransaction> findByIdAndDeletedFalse(Long id);
+
+    boolean existsByTransactionDateAndAmountAndDescriptionIgnoreCaseAndTransactionTypeAndAccountNameAndDeletedFalse(
+            LocalDate transactionDate,
+            BigDecimal amount,
+            String description,
+            TransactionType transactionType,
+            String accountName);
+
+    List<FinancialTransaction> findAllByAccountNameAndDeletedFalseOrderByTransactionDateDescIdDesc(
+            String accountName);
 
     /**
      * Calculates the total amount for a transaction type within an inclusive

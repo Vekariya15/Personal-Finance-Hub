@@ -6,6 +6,11 @@ spring:
   profiles:
     default: local
 
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 11MB
+
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/personalfinancehub}
     username: ${SPRING_DATASOURCE_USERNAME:postgres}
@@ -26,3 +31,8 @@ spring:
 
 server:
   port: ${SERVER_PORT:8080}
+
+finnhub:
+  api:
+    key: ${FINNHUB_API_KEY:YOUR_FINNHUB_API_KEY}
+    url: https://finnhub.io/api/v1

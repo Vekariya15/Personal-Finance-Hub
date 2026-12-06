@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#172554">
+    <title>Bank | Personal Finance Hub</title>
+    <link rel="stylesheet" th:href="@{/css/finance.css}">
+    <link rel="stylesheet" th:href="@{/css/bank.css}">
+    <script th:src="@{/js/bank.js(v=3)}" defer></script>
+</head>
+<body data-page-kind="bank">
+<div class="app-shell">
+    <div class="sidebar-backdrop" aria-hidden="true"></div>
+    <div th:replace="~{fragments/sidebar :: sidebar('bank')}"></div>
+    <main class="main-content">
+        <div th:replace="~{fragments/header :: header('Bank')}"></div>
+        <div class="page-content bank-content">
+            <section class="welcome-row">
+                <div>
+                    <p class="eyebrow">BANKING</p>
+                    <h2>Bank accounts, in focus.</h2>
+                    <p class="welcome-copy">Import a statement, review every credit and debit, then add the transactions you approve.</p>
+                </div>
+            </section>
+            <div class="bank-notice" id="bank-notice" role="status" aria-live="polite" hidden></div>
+            <nav class="bank-category-tabs" role="tablist" aria-label="Account category">
+                <button class="bank-category-tab is-active" id="bank-tab-bank" type="button"
+                        role="tab" aria-selected="true" aria-controls="bank-category-content" data-bank-category="BANK">
+                    Bank accounts
+                </button>
+                <button class="bank-category-tab" id="bank-tab-fixed-deposit" type="button"
+                        role="tab" aria-selected="false" aria-controls="bank-category-content" data-bank-category="FIXED_DEPOSIT">
+                    Fixed deposits
+                </button>
+                <button class="bank-category-tab" id="bank-tab-cash" type="button"
+                        role="tab" aria-selected="false" aria-controls="bank-category-content" data-bank-category="CASH">
+                    Cash
+                </button>
+            </nav>
+            <div id="bank-category-content" role="tabpanel" aria-labelledby="bank-tab-bank">
+            <section class="bank-grid">
+                <article class="panel bank-panel" id="bank-accounts-panel">
+                    <div class="panel-heading">
+                        <div>
+                            <p class="eyebrow">SAVED ACCOUNTS</p>
+                            <h2 id="account-panel-title">Bank accounts</h2>
+                        </div>
+                    </div>
+                    <p class="panel-description">Only the last four account digits are stored. Never enter your PIN, password, or full account number.</p>
+                    <form id="bank-account-form" class="bank-account-form">
+                        <label class="form-field" for="bank-account-type">Account type
+                            <select id="bank-account-type" required>
+                                <option value="BANK">Bank account</option>
+                                <option value="FIXED_DEPOSIT">Fixed deposit</option>
+                                <option value="CASH">Cash wallet</option>
+                            </select>
+                        </label>
+                        <label class="form-field" for="bank-name">Bank name
+                            <input id="bank-name" maxlength="40" required placeholder="e.g. Axis Bank or Cash">
+                        </label>
+                        <label class="form-field" for="bank-account-name">Account name
+                            <input id="bank-account-name" maxlength="40" required placeholder="e.g. Salary account">
+                        </label>
+                        <label class="form-field" id="last-four-field" for="bank-last-four">Last 4 digits
+                            <input id="bank-last-four" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="2403">
+                        </label>
+                        <label class="form-field" id="opening-balance-field" for="opening-balance">Opening balance
+                            <input id="opening-balance" type="number" min="0" step="0.01" value="0">
+                        </label>
+                        <label class="form-field fd-detail-field" for="annual-interest-rate">Annual interest rate (%)
+                            <input id="annual-interest-rate" type="number" min="0" max="100" step="0.01">
+                        </label>
+                        <label class="form-field fd-detail-field" for="maturity-date">Maturity date
+                            <input id="maturity-date" type="date">
+                        </label>
+                        <button class="button button-primary" id="save-bank-account" type="submit">Save account</button>
+                    </form>
+                    <div class="bank-account-list" id="bank-account-list">
+                        <p class="table-message">Loading bank accounts…</p>
+                    </div>
+                </article>
+                <article class="panel bank-panel" id="statement-panel">
+                    <div class="panel-heading">
+                        <div>
+                            <p class="eyebrow">STATEMENT IMPORT</p>
+                            <h2>Upload bank statement</h2>
+                        </div>
+                    </div>
+                    <p class="panel-description">Upload a CSV with date, description/particulars, debit (DR), and credit (CR) columns.</p>
+                    <form id="statement-form" class="statement-form">
+                        <label class="form-field" for="statement-account">Bank account
+                            <select id="statement-account" required>
+                                <option value="">Save or choose an account</option>
+                            </select>
+                        </label>
+                        <label class="form-field" for="statement-file">Statement CSV
+                            <input id="statement-file" type="file" accept=".csv,text/csv" required>
+                        </label>
+                        <button class="button button-primary" id="preview-statement" type="submit">Preview transactions</button>
+                    </form>
+                    <p class="bank-privacy-note">The statement is used to build this preview and is not added to your records. Transactions are saved only after confirmation.</p>
+                </article>
+            </section>
+            <section class="panel bank-panel bank-history" id="bank-history-panel">
+                <div class="panel-heading bank-preview-heading">
+                    <div>
+                        <p class="eyebrow">IMPORTED RECORDS</p>
+                        <h2>Transaction history</h2>
+                        <p class="panel-description" id="history-caption">Choose a bank account to view its saved transactions.</p>
+                    </div>
+                    <button class="button button-secondary" id="refresh-bank-history" type="button">Refresh history</button>
+                </div>
+                <div class="table-wrap">
+                    <table class="transaction-table bank-history-table">
+                        <thead>
+                        <tr>
+                            <th scope="col">Date</th><th scope="col">Description</th>
+                            <th scope="col">Type</th><th scope="col">Category</th>
+                            <th scope="col" class="amount-column">Amount</th>
+                        </tr>
+                        </thead>
+                        <tbody id="bank-history-rows">
+                        <tr><td class="table-message" colspan="5">Choose a bank account to view transaction history.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+            <section class="panel bank-panel bank-history" id="ledger-panel" hidden>
+                <div class="panel-heading bank-preview-heading">
+                    <div>
+                        <p class="eyebrow">FIXED DEPOSITS &amp; CASH</p>
+                        <h2 id="ledger-panel-title">Balances and activity</h2>
+                        <p class="panel-description" id="ledger-balance">Choose a fixed deposit or cash account.</p>
+                    </div>
+                </div>
+                <form id="ledger-form" class="ledger-form">
+                    <label class="form-field" for="ledger-account">Account
+                        <select id="ledger-account" required>
+                            <option value="">Add an FD or cash account first</option>
+                        </select>
+                    </label>
+                    <label class="form-field" for="ledger-entry-type">Activity
+                        <select id="ledger-entry-type" required>
+                            <option value="DEPOSIT">Deposit</option>
+                            <option value="WITHDRAWAL">Withdrawal</option>
+                            <option value="INTEREST">Interest</option>
+                        </select>
+                    </label>
+                    <label class="form-field" for="ledger-date">Date
+                        <input id="ledger-date" type="date" required>
+                    </label>
+                    <label class="form-field" for="ledger-description">Description
+                        <input id="ledger-description" maxlength="180" required placeholder="e.g. Monthly deposit">
+                    </label>
+                    <label class="form-field" for="ledger-amount">Amount
+                        <input id="ledger-amount" type="number" min="0.01" step="0.01" required>
+                    </label>
+                    <button class="button button-primary" id="add-ledger-entry" type="submit">Add activity</button>
+                </form>
+                <div class="table-wrap ledger-table-wrap">
+                    <table class="transaction-table bank-history-table">
+                        <thead>
+                        <tr>
+                            <th scope="col">Date</th><th scope="col">Activity</th>
+                            <th scope="col">Description</th><th scope="col">Amount</th>
+                            <th scope="col">Balance after entry</th>
+                        </tr>
+                        </thead>
+                        <tbody id="ledger-rows">
+                        <tr><td class="table-message" colspan="5">Choose a fixed deposit or cash account.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+            <section class="panel bank-panel bank-preview" id="statement-preview" hidden>
+                <div class="panel-heading bank-preview-heading">
+                    <div>
+                        <p class="eyebrow">CHECK BEFORE IMPORTING</p>
+                        <h2>Statement transactions</h2>
+                        <p class="panel-description" id="preview-caption"></p>
+                    </div>
+                    <button class="button button-primary" id="confirm-statement" type="button" disabled>Import selected</button>
+                </div>
+                <div class="table-wrap">
+                    <table class="transaction-table bank-preview-table">
+                        <thead>
+                        <tr>
+                            <th scope="col">Import</th><th scope="col">Date</th><th scope="col">Description</th>
+                            <th scope="col">Credit / debit</th><th scope="col">Category</th>
+                            <th scope="col">Amount</th><th scope="col">Validation</th>
+                        </tr>
+                        </thead>
+                        <tbody id="statement-rows"></tbody>
+                    </table>
+                </div>
+            </section>
+            </div>
+            <div th:replace="~{fragments/footer :: footer}"></div>
+        </div>
+    </main>
+</div>
+</body>
+</html>

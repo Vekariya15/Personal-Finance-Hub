@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#172554">
+    <title>Upload holdings | Personal Finance Hub</title>
+    <link rel="stylesheet" th:href="@{/css/finance.css}">
+    <link rel="stylesheet" th:href="@{/css/investment.css}">
+    <script th:src="@{/js/investment.js}" defer></script>
+</head>
+<body data-page-kind="investment-upload">
+<div class="app-shell">
+    <div class="sidebar-backdrop" aria-hidden="true"></div>
+    <div th:replace="~{fragments/sidebar :: sidebar('investment')}"></div>
+    <main class="main-content">
+        <div th:replace="~{fragments/header :: header('Upload holdings')}"></div>
+        <div class="page-content investment-content">
+            <section class="welcome-row investment-welcome">
+                <div>
+                    <p class="eyebrow">IMPORT A STATEMENT</p>
+                    <h2>Upload holdings</h2>
+                    <p class="welcome-copy">Review every parsed row before confirming it into your portfolio.</p>
+                </div>
+                <a class="button button-secondary" th:href="@{/investments}">Back to holdings</a>
+            </section>
+            <div class="investment-notice" id="upload-message" role="alert" hidden></div>
+            <div class="investment-form-layout">
+                <section class="panel investment-panel">
+                    <div class="panel-heading">
+                        <div><p class="eyebrow">STATEMENT DETAILS</p><h2>Choose account and file</h2></div>
+                    </div>
+                    <div class="investment-empty-state" id="upload-no-accounts" hidden>
+                        <h3>No active investment accounts</h3>
+                        <p>Add a brokerage account before uploading its holdings statement.</p>
+                        <a class="button button-primary" th:href="@{/investments/accounts}">Create an investment account</a>
+                    </div>
+                    <form id="holdings-upload-form" class="investment-form">
+                        <div class="form-field">
+                            <label for="upload-account">Investment account <span class="required-mark">*</span></label>
+                            <select id="upload-account" name="accountId" required><option value="">Loading accounts…</option></select>
+                        </div>
+                        <div class="form-field">
+                            <label for="snapshot-date">Statement date</label>
+                            <input id="snapshot-date" name="snapshotDate" type="date">
+                            <span class="investment-help">Leave blank to use today’s date.</span>
+                        </div>
+                        <div class="form-field">
+                            <label for="holdings-file">Holdings file <span class="required-mark">*</span></label>
+                            <input id="holdings-file" name="file" type="file" accept=".csv,.xls,.xlsx" required>
+                            <span class="investment-help">CSV, XLS, or XLSX; maximum 15 MB. The header can appear below introductory rows.</span>
+                        </div>
+                        <button class="button button-primary" id="upload-submit" type="submit">Upload and preview</button>
+                    </form>
+                </section>
+                <aside class="investment-guidance">
+                    <div class="guidance-mark" aria-hidden="true">✓</div>
+                    <h2>Import safely</h2>
+                    <p>Your broker determines the parser. Headers are detected automatically, and rows with validation issues are shown before saving.</p>
+                    <ul>
+                        <li>Supported brokers: Zerodha, Kotak Neo, INDmoney, and Other.</li>
+                        <li>Indian and US stock holdings are supported.</li>
+                        <li>Confirming creates a historical snapshot; it does not create BUY/SELL history or calculate XIRR.</li>
+                    </ul>
+                    <a th:href="@{/investments/accounts}">Manage investment accounts</a>
+                </aside>
+            </div>
+            <div th:replace="~{fragments/footer :: footer}"></div>
+        </div>
+    </main>
+</div>
+</body>
+</html>

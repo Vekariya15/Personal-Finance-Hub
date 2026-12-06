@@ -18,6 +18,16 @@
             <span class="nav-icon expense-icon" aria-hidden="true">↘</span>
             <span>Expenses</span>
         </a>
+        <a class="nav-link" th:href="@{/investments}" th:classappend="${activePage == 'investment'} ? ' is-active' : ''"
+           th:attr="aria-current=${activePage == 'investment'} ? 'page' : null">
+            <span class="nav-icon investment-icon" aria-hidden="true">↗</span>
+            <span>Investments</span>
+        </a>
+        <a class="nav-link" th:href="@{/bank}" th:classappend="${activePage == 'bank'} ? ' is-active' : ''"
+           th:attr="aria-current=${activePage == 'bank'} ? 'page' : null">
+            <span class="nav-icon bank-icon" aria-hidden="true">▤</span>
+            <span>Bank</span>
+        </a>
     </nav>
     <div class="sidebar-bottom">
         <div class="sidebar-help-mark" aria-hidden="true">i</div>

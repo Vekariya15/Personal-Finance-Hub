@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#172554">
+    <title>Investments | Personal Finance Hub</title>
+    <link rel="stylesheet" th:href="@{/css/finance.css}">
+    <link rel="stylesheet" th:href="@{/css/investment.css(v=11)}">
+    <script th:src="@{/js/investment.js(v=13)}" defer></script>
+</head>
+<body data-page-kind="investment-dashboard">
+<div class="app-shell">
+    <div class="sidebar-backdrop" aria-hidden="true"></div>
+    <div th:replace="~{fragments/sidebar :: sidebar('investment')}"></div>
+    <main class="main-content">
+        <div th:replace="~{fragments/header :: header('Investments')}"></div>
+        <div class="page-content investment-content">
+            <section class="welcome-row investment-welcome">
+                <div>
+                    <p class="eyebrow">YOUR PORTFOLIO</p>
+                    <h2>Investments, in focus.</h2>
+                    <p class="welcome-copy">A clear view of your latest holdings across brokers and accounts.</p>
+                </div>
+                <a class="button button-primary" th:href="@{/investments/upload}">Upload holdings</a>
+            </section>
+
+            <div class="investment-notice" id="dashboard-error" role="alert" hidden></div>
+            <section class="investment-summary-grid" id="portfolio-summary" aria-label="Portfolio summary">
+                <article class="summary-card">
+                    <div class="summary-card-top"><span class="summary-icon investment-icon" aria-hidden="true">↗</span><span class="summary-period">PORTFOLIO</span></div>
+                    <p class="summary-label">Investment accounts</p>
+                    <p class="summary-amount" id="account-count">—</p>
+                    <p class="summary-caption">Active accounts included</p>
+                </article>
+                <article class="summary-card">
+                    <div class="summary-card-top"><span class="summary-icon investment-icon" aria-hidden="true">▤</span><span class="summary-period">LATEST SNAPSHOTS</span></div>
+                    <p class="summary-label">Stock positions</p>
+                    <p class="summary-amount" id="position-count">—</p>
+                    <p class="summary-caption">Across the selected accounts</p>
+                </article>
+                <article class="summary-card portfolio-currency-card">
+                    <div class="summary-card-top"><span class="summary-icon investment-icon" aria-hidden="true">₹</span><span class="summary-period">INVESTED</span></div>
+                    <div id="invested-totals"><p class="summary-amount">Loading…</p></div>
+                    <p class="summary-caption">Shown separately by currency</p>
+                </article>
+                <article class="summary-card portfolio-currency-card">
+                    <div class="summary-card-top"><span class="summary-icon investment-icon" aria-hidden="true">$</span><span class="summary-period">MARKET VALUE</span></div>
+                    <div id="market-totals"><p class="summary-amount">Loading…</p></div>
+                    <p class="summary-caption">No currency conversion applied</p>
+                </article>
+            </section>
+
+            <nav class="investment-asset-tabs" id="investment-asset-tabs" aria-label="Investment asset class">
+                <button class="investment-asset-tab is-active" type="button" data-asset-type="INDIAN_STOCK" aria-pressed="true">Indian stocks</button>
+                <button class="investment-asset-tab" type="button" data-asset-type="MUTUAL_FUND" aria-pressed="false">Mutual funds</button>
+                <button class="investment-asset-tab" type="button" data-asset-type="US_STOCK" aria-pressed="false">US stocks</button>
+                <button class="investment-asset-tab" type="button" data-asset-type="CRYPTO" aria-pressed="false">Crypto</button>
+                <button class="investment-asset-tab" type="button" data-asset-type="BOND" aria-pressed="false">Bonds</button>
+            </nav>
+
+            <section class="panel investment-panel">
+                <div class="investment-panel-heading">
+                    <div>
+                        <p class="eyebrow">CONSOLIDATED VIEW</p>
+                        <h2 id="holdings-heading">Indian stocks</h2>
+                    </div>
+                    <div class="investment-toolbar">
+                        <div class="investment-filters">
+                            <label class="filter-field" for="broker-filter">Broker
+                                <select id="broker-filter"><option value="">All brokers</option></select>
+                            </label>
+                            <label class="filter-field" for="account-filter">Account
+                                <select id="account-filter"><option value="">All accounts</option></select>
+                            </label>
+                        </div>
+                        <button class="button button-primary" id="add-holding-button" type="button">Add holding(s)</button>
+                    </div>
+                </div>
+                <div class="table-wrap">
+                    <table class="transaction-table investment-table">
+                        <thead><tr>
+                            <th scope="col">Asset</th><th scope="col">Market</th><th scope="col">Broker / account</th>
+                            <th scope="col">Quantity</th><th scope="col">Avg. price</th><th scope="col">Invested</th>
+                            <th scope="col">
+                                <span class="market-value-heading">
+                                    <span>Market value</span>
+                                    <button class="market-value-refresh" id="refresh-market-values" type="button"
+                                            aria-label="Refresh market values" title="Refresh market values">
+                                        <span aria-hidden="true">↻</span>
+                                    </button>
+                                </span>
+                            </th><th scope="col">As of</th><th scope="col">Actions</th>
+                        </tr></thead>
+                        <tbody id="holdings-list"><tr><td class="table-message" colspan="9">Loading holdings…</td></tr></tbody>
+                    </table>
+                </div>
+                <div class="investment-empty-state" id="holdings-empty" hidden>
+                    <h3>No holdings to show yet</h3>
+                    <p>Create an investment account and import a broker holdings statement to get started.</p>
+                    <a class="button button-secondary" th:href="@{/investments/upload}">Import holdings</a>
+                </div>
+            </section>
+            <section class="panel investment-panel sip-panel" aria-labelledby="sip-heading">
+                <div class="investment-panel-heading">
+                    <div>
+                        <p class="eyebrow">SYSTEMATIC INVESTMENTS</p>
+                        <h2 id="sip-heading">SIP plans</h2>
+                        <p class="panel-description">Track recurring investments, next instalments, and active contributions.</p>
+                    </div>
+                    <button class="button button-primary" id="sip-add-button" type="button">Add SIP plan</button>
+                </div>
+                <div class="investment-notice sip-notice" id="sip-load-error" role="alert" hidden></div>
+                <div class="sip-summary-grid" aria-label="SIP summary">
+                    <article class="sip-summary-card">
+                        <span>RUNNING</span>
+                        <strong id="sip-running-count">0</strong>
+                        <small>Active plans</small>
+                    </article>
+                    <article class="sip-summary-card">
+                        <span>PAUSED</span>
+                        <strong id="sip-paused-count">0</strong>
+                        <small>Paused plans</small>
+                    </article>
+                    <article class="sip-summary-card sip-summary-contributions">
+                        <span>MONTHLY CONTRIBUTION</span>
+                        <div id="sip-monthly-total">—</div>
+                        <small>Estimated monthly equivalent, by currency</small>
+                    </article>
+                </div>
+                <form id="sip-form" class="sip-form" hidden>
+                    <input id="sip-id" type="hidden">
+                    <label class="form-field" for="sip-scheme-name">Fund / scheme
+                        <input id="sip-scheme-name" type="text" maxlength="180" required
+                               placeholder="e.g. Nifty 50 Index Fund">
+                    </label>
+                    <label class="form-field" for="sip-amount">Installment amount
+                        <input id="sip-amount" type="number" min="0.01" step="0.01" required>
+                    </label>
+                    <label class="form-field" for="sip-currency">Currency
+                        <select id="sip-currency" required>
+                            <option value="INR">INR</option>
+                            <option value="USD">USD</option>
+                        </select>
+                    </label>
+                    <label class="form-field" for="sip-frequency">Frequency
+                        <select id="sip-frequency" required>
+                            <option value="MONTHLY">Monthly</option>
+                            <option value="WEEKLY">Weekly</option>
+                            <option value="QUARTERLY">Quarterly</option>
+                        </select>
+                    </label>
+                    <label class="form-field" for="sip-start-date">Start date
+                        <input id="sip-start-date" type="date" required>
+                    </label>
+                    <label class="form-field" for="sip-end-date">End date (optional)
+                        <input id="sip-end-date" type="date">
+                    </label>
+                    <label class="form-field" for="sip-status">Status
+                        <select id="sip-status" required>
+                            <option value="ACTIVE">Running</option>
+                            <option value="PAUSED">Paused</option>
+                        </select>
+                    </label>
+                    <div class="sip-form-actions">
+                        <button class="button button-secondary" id="sip-cancel-button" type="button">Cancel</button>
+                        <button class="button button-primary" id="sip-save-button" type="submit">Save SIP plan</button>
+                    </div>
+                    <p class="sip-form-error" id="sip-form-error" role="alert" hidden></p>
+                </form>
+                <div class="table-wrap">
+                    <table class="transaction-table investment-table sip-table">
+                        <thead>
+                        <tr>
+                            <th scope="col">Fund / scheme</th>
+                            <th scope="col">Installment</th>
+                            <th scope="col">Frequency</th>
+                            <th scope="col">Monthly equivalent</th>
+                            <th scope="col">Next installment</th>
+                            <th scope="col">Duration</th>
+                            <th scope="col">Status</th>
+                            <th scope="col">Actions</th>
+                        </tr>
+                        </thead>
+                        <tbody id="sip-plan-rows">
+                        <tr><td class="table-message" colspan="8">Loading SIP plans…</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+            <dialog class="holding-editor-dialog" id="holding-editor-dialog" aria-labelledby="holding-editor-title">
+                <form id="holding-editor-form">
+                    <div class="investment-panel-heading">
+                        <div>
+                            <p class="eyebrow">PORTFOLIO UPDATE</p>
+                            <h2 id="holding-editor-title">Add stock holdings</h2>
+                        </div>
+                        <button class="button button-quiet" id="holding-editor-close" type="button" aria-label="Close">Close</button>
+                    </div>
+                    <p class="panel-description">Manual changes create a new snapshot and keep earlier imports in history. Enter market value manually for funds, crypto, and bonds.</p>
+                    <div class="form-field manual-account-field" id="manual-account-field">
+                        <label for="manual-account">Investment account</label>
+                        <select id="manual-account" required></select>
+                    </div>
+                    <div id="holding-editor-rows" class="holding-editor-rows"></div>
+                    <button class="button button-secondary" id="add-another-holding" type="button">Add another stock</button>
+                    <div class="investment-notice" id="holding-editor-error" role="alert" hidden></div>
+                    <div class="form-actions holding-editor-actions">
+                        <button class="button button-quiet" id="holding-editor-cancel" type="button">Cancel</button>
+                        <button class="button button-primary" id="holding-editor-submit" type="submit">Save snapshot</button>
+                    </div>
+                </form>
+            </dialog>
+
+            <div th:replace="~{fragments/footer :: footer}"></div>
+        </div>
+    </main>
+</div>
+</body>
+</html>

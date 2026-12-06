@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#172554">
+    <title>Investment accounts | Personal Finance Hub</title>
+    <link rel="stylesheet" th:href="@{/css/finance.css}">
+    <link rel="stylesheet" th:href="@{/css/investment.css}">
+    <script th:src="@{/js/investment.js}" defer></script>
+</head>
+<body data-page-kind="investment-accounts">
+<div class="app-shell">
+    <div class="sidebar-backdrop" aria-hidden="true"></div>
+    <div th:replace="~{fragments/sidebar :: sidebar('investment')}"></div>
+    <main class="main-content">
+        <div th:replace="~{fragments/header :: header('Investment accounts')}"></div>
+        <div class="page-content investment-content">
+            <section class="welcome-row investment-welcome">
+                <div><p class="eyebrow">ACCOUNT MANAGEMENT</p><h2>Investment accounts</h2><p class="welcome-copy">Keep brokerage accounts separate while viewing your holdings together.</p></div>
+                <a class="button button-secondary" th:href="@{/investments}">Back to holdings</a>
+            </section>
+            <div class="investment-notice" id="accounts-message" role="status" hidden></div>
+            <div class="investment-form-layout account-layout">
+                <section class="panel investment-panel">
+                    <div class="panel-heading"><div><p class="eyebrow">ACCOUNT DETAILS</p><h2 id="account-form-title">Add an account</h2></div></div>
+                    <form id="account-form" class="investment-form">
+                        <div class="form-field">
+                            <label for="account-platform">Broker <span class="required-mark">*</span></label>
+                            <select id="account-platform" name="platformCode" required><option value="">Loading brokers…</option></select>
+                        </div>
+                        <div class="form-field">
+                            <label for="account-name">Account name <span class="required-mark">*</span></label>
+                            <input id="account-name" name="accountName" type="text" maxlength="120" placeholder="e.g. Long-term portfolio" required>
+                        </div>
+                        <div class="form-field" id="other-broker-field" hidden>
+                            <label for="other-broker-name">Broker name <span class="required-mark">*</span></label>
+                            <input id="other-broker-name" name="otherBrokerName" type="text" maxlength="120" placeholder="Enter broker name">
+                        </div>
+                        <div class="form-actions">
+                            <button class="button button-primary" id="account-submit" type="submit">Add account</button>
+                            <button class="button button-quiet" id="account-cancel" type="button" hidden>Cancel edit</button>
+                        </div>
+                    </form>
+                </section>
+                <section class="panel investment-panel account-list-panel">
+                    <div class="investment-panel-heading"><div><p class="eyebrow">YOUR BROKERAGE ACCOUNTS</p><h2>Active accounts</h2></div><a class="text-link" th:href="@{/investments/brokers}">Supported brokers</a></div>
+                    <div class="account-list" id="account-list"><p class="investment-loading">Loading accounts…</p></div>
+                </section>
+            </div>
+            <div th:replace="~{fragments/footer :: footer}"></div>
+        </div>
+    </main>
+</div>
+</body>
+</html>

@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Live Stock Prices</title>
+    <style>
+        :root { color-scheme: light; font-family: Inter, system-ui, sans-serif; color: #172033; background: #f4f7fb; }
+        body { margin: 0; padding: 2rem; }
+        main { max-width: 1100px; margin: 0 auto; }
+        header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.5rem; }
+        h1 { margin: 0; font-size: clamp(1.5rem, 3vw, 2rem); }
+        p { color: #637087; }
+        button { border: 0; border-radius: .6rem; padding: .8rem 1rem; color: white; background: #2457d6; font: inherit; font-weight: 650; cursor: pointer; }
+        button:disabled { opacity: .65; cursor: wait; }
+        .table-wrap { overflow-x: auto; border: 1px solid #e1e7f0; border-radius: .8rem; background: white; box-shadow: 0 8px 24px #1720330b; }
+        table { width: 100%; border-collapse: collapse; text-align: left; }
+        th, td { padding: .95rem 1rem; border-bottom: 1px solid #edf0f5; white-space: nowrap; }
+        th { color: #637087; font-size: .82rem; font-weight: 650; }
+        tbody tr:last-child td { border-bottom: 0; }
+        .ticker { font-weight: 700; }
+        #status { min-height: 1.5rem; color: #637087; }
+        #status.error { color: #b42318; }
+        .empty { padding: 2rem; text-align: center; color: #637087; }
+        @media (max-width: 640px) { body { padding: 1rem; } header { align-items: flex-start; flex-direction: column; } }
+    </style>
+</head>
+<body>
+<main>
+    <header>
+        <div>
+            <h1>Live Stock Prices</h1>
+            <p>Prices are stored in memory and only updated when you refresh.</p>
+        </div>
+        <button id="refresh" type="button">Refresh Prices</button>
+    </header>
+    <p id="status" role="status" aria-live="polite"></p>
+    <div class="table-wrap">
+        <table>
+            <thead>
+            <tr>
+                <th>Company Name</th>
+                <th>Ticker</th>
+                <th>Current Price</th>
+                <th>High</th>
+                <th>Low</th>
+                <th>Last Updated</th>
+            </tr>
+            </thead>
+            <tbody id="stocks"></tbody>
+        </table>
+        <div id="empty" class="empty" hidden>No stock prices are stored yet.</div>
+    </div>
+</main>
+<script>
+    const stockBody = document.getElementById("stocks");
+    const statusMessage = document.getElementById("status");
+    const refreshButton = document.getElementById("refresh");
+
+    function renderStocks(stocks) {
+        stockBody.replaceChildren();
+        document.getElementById("empty").hidden = stocks.length > 0;
+        for (const stock of stocks) {
+            const row = document.createElement("tr");
+            const values = [
+                stock.companyName,
+                stock.tickerSymbol,
+                Number(stock.currentPrice).toFixed(2),
+                Number(stock.highPrice).toFixed(2),
+                Number(stock.lowPrice).toFixed(2),
+                new Date(stock.lastUpdated).toLocaleString()
+            ];
+            values.forEach((value, index) => {
+                const cell = document.createElement("td");
+                cell.textContent = value;
+                if (index === 1) cell.className = "ticker";
+                row.append(cell);
+            });
+            stockBody.append(row);
+        }
+    }
+
+    async function loadStocks(refresh) {
+        refreshButton.disabled = refresh;
+        refreshButton.textContent = refresh ? "Refreshing…" : "Refresh Prices";
+        statusMessage.classList.remove("error");
+        statusMessage.textContent = refresh ? "Fetching latest prices from Finnhub…" : "";
+        try {
+            const response = await fetch(refresh ? "/api/stocks/refresh" : "/api/stocks");
+            if (!response.ok) throw new Error(`Request failed (${response.status}).`);
+            renderStocks(await response.json());
+            statusMessage.textContent = refresh ? "Prices refreshed." : "";
+        } catch (error) {
+            statusMessage.classList.add("error");
+            statusMessage.textContent = error.message || "Could not load stock prices.";
+        } finally {
+            refreshButton.disabled = false;
+            refreshButton.textContent = "Refresh Prices";
+        }
+    }
+
+    refreshButton.addEventListener("click", () => loadStocks(true));
+    loadStocks(false);
+</script>
+</body>
+</html>

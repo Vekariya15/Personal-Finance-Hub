@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#172554">
+    <title>Investment brokers | Personal Finance Hub</title>
+    <link rel="stylesheet" th:href="@{/css/finance.css}">
+    <link rel="stylesheet" th:href="@{/css/investment.css}">
+    <script th:src="@{/js/investment.js}" defer></script>
+</head>
+<body data-page-kind="investment-brokers">
+<div class="app-shell">
+    <div class="sidebar-backdrop" aria-hidden="true"></div>
+    <div th:replace="~{fragments/sidebar :: sidebar('investment')}"></div>
+    <main class="main-content">
+        <div th:replace="~{fragments/header :: header('Investment brokers')}"></div>
+        <div class="page-content investment-content">
+            <section class="welcome-row investment-welcome">
+                <div><p class="eyebrow">BROKER DIRECTORY</p><h2>Your supported brokers</h2><p class="welcome-copy">Choose one when creating an investment account.</p></div>
+                <a class="button button-primary" th:href="@{/investments/accounts}">Manage accounts</a>
+            </section>
+            <div class="investment-notice" id="brokers-error" role="alert" hidden></div>
+            <section class="broker-card-grid" id="broker-list" aria-live="polite">
+                <article class="panel broker-card"><p>Loading supported brokers…</p></article>
+            </section>
+            <div th:replace="~{fragments/footer :: footer}"></div>
+        </div>
+    </main>
+</div>
+</body>
+</html>
