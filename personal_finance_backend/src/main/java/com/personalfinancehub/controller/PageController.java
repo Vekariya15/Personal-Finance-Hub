@@ -17,14 +17,25 @@ public class PageController {
             LoggerFactory.getLogger(PageController.class);
 
     /**
-     * Redirects the application root to the income workspace.
+     * Redirects the application root to the financial overview.
      *
-     * @return redirect to the income page
+     * @return redirect to the overview page
      */
     @GetMapping("/")
     public RedirectView home() {
-        logger.debug("Redirecting application root to income page");
-        return new RedirectView("/income");
+        logger.debug("Redirecting application root to financial overview");
+        return new RedirectView("/overview");
+    }
+
+    /**
+     * Renders the financial overview dashboard.
+     *
+     * @return Thymeleaf template name
+     */
+    @GetMapping("/overview")
+    public String overview() {
+        logger.debug("Serving financial overview");
+        return "overview";
     }
 
     /**

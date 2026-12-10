@@ -61,6 +61,25 @@ public interface FinancialTransactionRepository
     );
 
     /**
+     * Totals active transactions of one type recorded against an account name.
+     *
+     * @param type        transaction type to total
+     * @param accountName exact account name stored on the transactions
+     * @return total amount, or zero when none match
+     */
+    @Query("""
+            SELECT COALESCE(SUM(t.amount), 0)
+            FROM FinancialTransaction t
+            WHERE t.deleted = false
+              AND t.transactionType = :type
+              AND t.accountName = :accountName
+            """)
+    BigDecimal calculateAccountTotal(
+                    @Param("type") TransactionType type,
+                    @Param("accountName") String accountName
+    );
+
+    /**
      * Counts transactions of a given type within an inclusive date range.
      *
      * @param type      transaction type to count

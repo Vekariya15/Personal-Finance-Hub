@@ -232,8 +232,9 @@
     async function loadAllTimeTotal(state) {
         byId("all-time-total").textContent = "…";
         try {
-            const transactions = await apiRequest(`${API_BASE}?type=${state.config.type}`);
-            const total = transactions.reduce((sum, transaction) => sum + Number(transaction.amount || 0), 0);
+            // The server totals with exact decimals; summing in the browser drifts.
+            const summary = await apiRequest(`${API_BASE}/summary/period`);
+            const total = state.config.type === "INCOME" ? summary.income : summary.expense;
             byId("all-time-total").textContent = formatCurrency(total);
         } catch (error) {
             byId("all-time-total").textContent = "—";
@@ -270,9 +271,14 @@
             params.set("category", category);
         }
 
+        const requestId = (state.historyRequestId || 0) + 1;
+        state.historyRequestId = requestId;
         list.replaceChildren(createMessageRow("Loading transactions…", true));
         try {
             const transactions = await apiRequest(`${API_BASE}?${params.toString()}`);
+            if (requestId !== state.historyRequestId) {
+                return; // A newer filter change is already loading.
+            }
             byId("result-count").textContent = `${transactions.length} ${transactions.length === 1 ? "entry" : "entries"}`;
             if (transactions.length === 0) {
                 list.replaceChildren();
@@ -281,6 +287,9 @@
             }
             list.replaceChildren(...transactions.map((transaction) => createTransactionRow(transaction, state)));
         } catch (error) {
+            if (requestId !== state.historyRequestId) {
+                return;
+            }
             list.replaceChildren();
             byId("result-count").textContent = "— entries";
             errorBox.textContent = error.message;

@@ -2,6 +2,7 @@ package com.personalfinancehub.controller;
 
 import com.personalfinancehub.dto.FinancialTransactionResponse;
 import com.personalfinancehub.dto.MonthlyFinancialSummaryResponse;
+import com.personalfinancehub.dto.PeriodFinancialSummaryResponse;
 import com.personalfinancehub.dto.SaveFinancialTransactionRequest;
 import com.personalfinancehub.enums.FinancialCategory;
 import com.personalfinancehub.enums.TransactionType;
@@ -200,5 +201,27 @@ public class FinancialTransactionController {
         return ResponseEntity.ok(
                 transactionService.getMonthlySummary(year, month)
         );
+    }
+
+    /**
+     * Calculates cash-flow KPIs for an optional inclusive date range.
+     *
+     * @param fromDate optional inclusive start date
+     * @param toDate optional inclusive end date
+     * @return period totals, savings rate, averages, monthly series and category mix
+     */
+    @GetMapping("/summary/period")
+    public ResponseEntity<PeriodFinancialSummaryResponse> getPeriodSummary(
+
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate fromDate,
+
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate toDate) {
+
+        logger.debug("Received request for period financial summary");
+        return ResponseEntity.ok(transactionService.getPeriodSummary(fromDate, toDate));
     }
 }

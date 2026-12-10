@@ -2,12 +2,17 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <body>
 <aside class="sidebar" id="app-sidebar" th:fragment="sidebar(activePage)">
-    <a class="brand" th:href="@{/income}" aria-label="Personal Finance Hub home">
+    <a class="brand" th:href="@{/overview}" aria-label="Personal Finance Hub home">
         <span class="brand-mark" aria-hidden="true">PF</span>
         <span class="brand-name">Finance<span>Hub</span></span>
     </a>
     <div class="sidebar-section-label">WORKSPACE</div>
     <nav class="sidebar-nav" aria-label="Main navigation">
+        <a class="nav-link" th:href="@{/overview}" th:classappend="${activePage == 'overview'} ? ' is-active' : ''"
+           th:attr="aria-current=${activePage == 'overview'} ? 'page' : null">
+            <span class="nav-icon overview-icon" aria-hidden="true">▦</span>
+            <span>Overview</span>
+        </a>
         <a class="nav-link" th:href="@{/income}" th:classappend="${activePage == 'income'} ? ' is-active' : ''"
            th:attr="aria-current=${activePage == 'income'} ? 'page' : null">
             <span class="nav-icon income-icon" aria-hidden="true">↗</span>

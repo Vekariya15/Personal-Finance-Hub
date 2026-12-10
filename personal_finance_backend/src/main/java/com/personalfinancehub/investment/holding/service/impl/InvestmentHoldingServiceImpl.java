@@ -13,12 +13,15 @@ import com.personalfinancehub.investment.holding.dto.InvestmentDashboardResponse
 import com.personalfinancehub.investment.holding.dto.ManualHoldingRequest;
 import com.personalfinancehub.investment.holding.dto.ManualHoldingsRequest;
 import com.personalfinancehub.investment.holding.dto.PortfolioCurrencySummary;
+import com.personalfinancehub.investment.holding.dto.PortfolioHistoryPoint;
 import com.personalfinancehub.investment.holding.entity.InvestmentHolding;
 import com.personalfinancehub.investment.holding.entity.InvestmentHoldingSnapshot;
 import com.personalfinancehub.investment.holding.repository.InvestmentHoldingRepository;
 import com.personalfinancehub.investment.holding.repository.InvestmentHoldingSnapshotRepository;
 import com.personalfinancehub.investment.holding.service.InvestmentHoldingService;
-import com.personalfinancehub.investment.stock.service.StockService;
+import com.personalfinancehub.investment.price.domain.QuoteKey;
+import com.personalfinancehub.investment.price.domain.QuoteResult;
+import com.personalfinancehub.investment.price.service.MarketPriceService;
 import com.personalfinancehub.investment.transaction.domain.StockTransactionType;
 import com.personalfinancehub.investment.transaction.entity.InvestmentStockTransaction;
 import com.personalfinancehub.investment.transaction.repository.InvestmentStockTransactionRepository;
@@ -27,6 +30,7 @@ import java.math.RoundingMode;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -48,7 +52,7 @@ public class InvestmentHoldingServiceImpl implements InvestmentHoldingService {
     private final InvestmentHoldingSnapshotRepository snapshotRepository;
     private final InvestmentHoldingRepository holdingRepository;
     private final InvestmentStockTransactionRepository transactionRepository;
-    private final StockService stockService;
+    private final MarketPriceService marketPriceService;
 
     public InvestmentHoldingServiceImpl(
             InvestmentAccountRepository accountRepository,
@@ -56,13 +60,13 @@ public class InvestmentHoldingServiceImpl implements InvestmentHoldingService {
             InvestmentHoldingSnapshotRepository snapshotRepository,
             InvestmentHoldingRepository holdingRepository,
             InvestmentStockTransactionRepository transactionRepository,
-            StockService stockService) {
+            MarketPriceService marketPriceService) {
         this.accountRepository = accountRepository;
         this.assetRepository = assetRepository;
         this.snapshotRepository = snapshotRepository;
         this.holdingRepository = holdingRepository;
         this.transactionRepository = transactionRepository;
-        this.stockService = stockService;
+        this.marketPriceService = marketPriceService;
     }
 
     @Override
@@ -141,24 +145,27 @@ public class InvestmentHoldingServiceImpl implements InvestmentHoldingService {
     @Override
     public InvestmentDashboardResponse refreshMarketValues(String platformCode, Long accountId) {
         InvestmentDashboardResponse dashboard = getDashboard(platformCode, accountId);
-        Map<MarketSymbol, BigDecimal> prices = new LinkedHashMap<>();
+        List<QuoteKey> keys = dashboard.holdings().stream()
+                .filter(this::isListedStock)
+                .map(this::quoteKey)
+                .distinct()
+                .toList();
+        // One failing symbol must not fail the whole refresh: each holding carries its own status.
+        Map<QuoteKey, QuoteResult> quotes = keys.isEmpty()
+                ? Map.of()
+                : marketPriceService.getQuotes(keys);
         List<HoldingResponse> refreshedPositions = dashboard.holdings().stream()
                 .map(holding -> {
-                    if (holding.assetType() != InvestmentAssetType.INDIAN_STOCK
-                            && holding.assetType() != InvestmentAssetType.US_STOCK) {
+                    if (!isListedStock(holding)) {
                         return holding;
                     }
-                    MarketSymbol key = new MarketSymbol(
-                            holding.market(), holding.exchange(), holding.symbol());
-                    BigDecimal price = prices.computeIfAbsent(
-                            key,
-                            ignored -> BigDecimal.valueOf(stockService.getCurrentPrice(
-                                    holding.market(),
-                                    holding.exchange(),
-                                    holding.symbol())));
-                    BigDecimal marketValue = price.multiply(holding.quantity())
-                            .setScale(2, RoundingMode.HALF_UP);
-                    return withMarketValue(holding, marketValue);
+                    QuoteResult result = quotes.get(quoteKey(holding));
+                    if (result == null || !result.hasQuote()) {
+                        return holding.withPriceUnavailable(result == null
+                                ? "No price was returned for " + holding.symbol() + "."
+                                : result.message());
+                    }
+                    return holding.withQuote(result.quote(), result.status(), result.message());
                 })
                 .toList();
 
@@ -174,6 +181,72 @@ public class InvestmentHoldingServiceImpl implements InvestmentHoldingService {
                 dashboard.positionCount(),
                 summaries,
                 refreshedPositions);
+    }
+
+    @Override
+    public List<PortfolioHistoryPoint> getPortfolioHistory(
+            java.time.LocalDate fromDate, java.time.LocalDate toDate) {
+        if (fromDate == null || toDate == null) {
+            throw new IllegalArgumentException("Both fromDate and toDate are required.");
+        }
+        if (fromDate.isAfter(toDate)) {
+            throw new IllegalArgumentException("From date cannot be after to date");
+        }
+        List<Long> accountIds = accountRepository.findAllByActiveTrueOrderByAccountNameAsc()
+                .stream().map(InvestmentAccount::getId).toList();
+        if (accountIds.isEmpty()) {
+            return List.of();
+        }
+        // Newest first, so the first match per account is its latest snapshot on a date.
+        List<InvestmentHoldingSnapshot> snapshots = snapshotRepository
+                .findAllByAccount_IdInOrderBySnapshotDateDescImportedAtDescIdDesc(accountIds);
+        if (snapshots.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, List<InvestmentHolding>> holdingsBySnapshot = new java.util.HashMap<>();
+        holdingRepository.findAllBySnapshot_IdInOrderByAsset_SymbolAsc(
+                        snapshots.stream().map(InvestmentHoldingSnapshot::getId).toList())
+                .forEach(holding -> holdingsBySnapshot
+                        .computeIfAbsent(holding.getSnapshot().getId(), ignored -> new ArrayList<>())
+                        .add(holding));
+
+        List<java.time.LocalDate> pointDates = new ArrayList<>();
+        for (java.time.YearMonth month = java.time.YearMonth.from(fromDate);
+                !month.isAfter(java.time.YearMonth.from(toDate));
+                month = month.plusMonths(1)) {
+            java.time.LocalDate end = month.atEndOfMonth();
+            pointDates.add(end.isAfter(toDate) ? toDate : end);
+        }
+
+        List<PortfolioHistoryPoint> points = new ArrayList<>();
+        for (java.time.LocalDate pointDate : pointDates) {
+            Map<Long, InvestmentHoldingSnapshot> latestByAccount = new LinkedHashMap<>();
+            for (InvestmentHoldingSnapshot snapshot : snapshots) {
+                if (!snapshot.getSnapshotDate().isAfter(pointDate)) {
+                    latestByAccount.putIfAbsent(snapshot.getAccount().getId(), snapshot);
+                }
+            }
+            Map<String, CurrencyTotals> totals = new TreeMap<>();
+            Map<String, Integer> counts = new TreeMap<>();
+            latestByAccount.values().forEach(snapshot -> holdingsBySnapshot
+                    .getOrDefault(snapshot.getId(), List.of())
+                    .forEach(holding -> {
+                        totals.computeIfAbsent(holding.getCurrencyCode(), ignored -> new CurrencyTotals())
+                                .add(holding);
+                        counts.merge(holding.getCurrencyCode(), 1, Integer::sum);
+                    }));
+            totals.forEach((currency, total) -> {
+                PortfolioCurrencySummary summary = total.toResponse(currency);
+                points.add(new PortfolioHistoryPoint(
+                        pointDate,
+                        currency,
+                        summary.investedAmount(),
+                        summary.marketValue(),
+                        counts.get(currency),
+                        (int) summary.positionsWithMarketValue()));
+            });
+        }
+        return points;
     }
 
     @Override
@@ -424,10 +497,22 @@ public class InvestmentHoldingServiceImpl implements InvestmentHoldingService {
         return symbol.toUpperCase(Locale.ROOT) + "|" + exchange.toUpperCase(Locale.ROOT);
     }
 
+    private boolean isListedStock(HoldingResponse holding) {
+        return (holding.assetType() == InvestmentAssetType.INDIAN_STOCK
+                || holding.assetType() == InvestmentAssetType.US_STOCK)
+                && holding.market() != null
+                && holding.exchange() != null && !holding.exchange().isBlank()
+                && holding.symbol() != null && !holding.symbol().isBlank();
+    }
+
+    private QuoteKey quoteKey(HoldingResponse holding) {
+        return new QuoteKey(holding.market(), holding.exchange(), holding.symbol());
+    }
+
     private HoldingResponse toHoldingResponse(InvestmentHolding holding) {
         InvestmentHoldingSnapshot snapshot = holding.getSnapshot();
         InvestmentAccount account = snapshot.getAccount();
-        return new HoldingResponse(
+        return HoldingResponse.fromSnapshot(
                 holding.getId(),
                 holding.getAsset().getId(),
                 holding.getAsset().getSymbol(),
@@ -454,54 +539,10 @@ public class InvestmentHoldingServiceImpl implements InvestmentHoldingService {
     private HoldingResponse toHoldingResponse(
             InvestmentHolding holding,
             TransactionTotals transactionTotals) {
-        HoldingResponse response = toHoldingResponse(holding);
-        return new HoldingResponse(
-                response.id(),
-                response.assetId(),
-                response.symbol(),
-                response.assetName(),
-                response.exchange(),
-                response.market(),
-                response.assetType(),
-                response.quantity(),
-                response.averagePrice(),
-                response.investedAmount(),
-                response.marketValue(),
-                response.currencyCode(),
-                response.accountId(),
-                response.accountName(),
-                response.platformCode(),
-                response.platformName(),
-                response.otherBrokerName(),
-                response.snapshotDate(),
+        return toHoldingResponse(holding).withTransactions(
                 transactionTotals.netQuantity,
                 holding.getQuantity().compareTo(transactionTotals.netQuantity) == 0,
                 transactionTotals.count);
-    }
-
-    private HoldingResponse withMarketValue(HoldingResponse holding, BigDecimal marketValue) {
-        return new HoldingResponse(
-                holding.id(),
-                holding.assetId(),
-                holding.symbol(),
-                holding.assetName(),
-                holding.exchange(),
-                holding.market(),
-                holding.assetType(),
-                holding.quantity(),
-                holding.averagePrice(),
-                holding.investedAmount(),
-                marketValue,
-                holding.currencyCode(),
-                holding.accountId(),
-                holding.accountName(),
-                holding.platformCode(),
-                holding.platformName(),
-                holding.otherBrokerName(),
-                holding.snapshotDate(),
-                holding.netTransactionQuantity(),
-                holding.transactionQuantityMatched(),
-                holding.transactionCount());
     }
 
     private HoldingSnapshotResponse toSnapshotResponse(
@@ -557,10 +598,6 @@ public class InvestmentHoldingServiceImpl implements InvestmentHoldingService {
     }
 
     private record HoldingKey(Long accountId, Long assetId) {
-    }
-
-    private record MarketSymbol(
-            InvestmentMarket market, String exchange, String symbol) {
     }
 
     private static final class TransactionTotals {

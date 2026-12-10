@@ -1,6 +1,7 @@
 package com.personalfinancehub.bank.service.impl;
 
 import com.personalfinancehub.bank.domain.BankAccountType;
+import com.personalfinancehub.enums.TransactionType;
 import com.personalfinancehub.bank.domain.BankLedgerEntryType;
 import com.personalfinancehub.bank.dto.BankAccountRequest;
 import com.personalfinancehub.bank.dto.BankAccountResponse;
@@ -125,11 +126,9 @@ public class BankAccountServiceImpl implements BankAccountService {
                 && account.getAccountType() != BankAccountType.FIXED_DEPOSIT) {
             throw new IllegalArgumentException("Interest entries are only available for fixed deposits.");
         }
-        if (request.entryType() == BankLedgerEntryType.WITHDRAWAL
-                && balanceOn(account, request.transactionDate())
-                .compareTo(request.amount()) < 0) {
-            throw new IllegalArgumentException(
-                    "Withdrawal amount cannot exceed the account balance on that date.");
+        if (request.entryType() == BankLedgerEntryType.WITHDRAWAL) {
+            requireBalanceCoversWithdrawal(
+                    account, request.transactionDate(), request.amount());
         }
         BankLedgerEntry entry = ledgerRepository.save(new BankLedgerEntry(
                 account,
@@ -163,6 +162,14 @@ public class BankAccountServiceImpl implements BankAccountService {
     }
 
     private BigDecimal currentBalance(BankAccount account) {
+        if (account.getAccountType() == BankAccountType.BANK) {
+            String accountName = account.displayName();
+            return account.getOpeningBalance()
+                    .add(transactionRepository.calculateAccountTotal(
+                            TransactionType.INCOME, accountName))
+                    .subtract(transactionRepository.calculateAccountTotal(
+                            TransactionType.EXPENSE, accountName));
+        }
         return ledgerRepository
                 .findAllByBankAccount_IdOrderByTransactionDateAscIdAsc(account.getId())
                 .stream()
@@ -173,16 +180,38 @@ public class BankAccountServiceImpl implements BankAccountService {
                         BigDecimal::add);
     }
 
-    private BigDecimal balanceOn(BankAccount account, LocalDate transactionDate) {
+    /**
+     * Rejects a withdrawal that would overdraw the account on its own date or on any
+     * later date. A backdated withdrawal is placed after entries already recorded on
+     * the same day, matching the ledger's date-then-id ordering.
+     */
+    private void requireBalanceCoversWithdrawal(
+            BankAccount account, LocalDate transactionDate, BigDecimal amount) {
         BigDecimal balance = account.getOpeningBalance();
+        boolean applied = false;
         for (BankLedgerEntry entry : ledgerRepository
                 .findAllByBankAccount_IdOrderByTransactionDateAscIdAsc(account.getId())) {
-            if (entry.getTransactionDate().isAfter(transactionDate)) {
-                break;
+            if (!applied && entry.getTransactionDate().isAfter(transactionDate)) {
+                balance = balance.subtract(amount);
+                applied = true;
+                requireNonNegative(balance);
             }
             balance = updateBalance(balance, entry.getEntryType(), entry.getAmount());
+            if (applied) {
+                requireNonNegative(balance);
+            }
         }
-        return balance;
+        if (!applied) {
+            requireNonNegative(balance.subtract(amount));
+        }
+    }
+
+    private static void requireNonNegative(BigDecimal balance) {
+        if (balance.signum() < 0) {
+            throw new IllegalArgumentException(
+                    "Withdrawal amount cannot exceed the account balance on that date "
+                            + "or make a later balance negative.");
+        }
     }
 
     private BigDecimal updateBalance(

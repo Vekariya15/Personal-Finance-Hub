@@ -6,6 +6,10 @@ spring:
   profiles:
     default: local
 
+  # Optional, untracked file for secrets such as finnhub.api.key (see .gitignore).
+  config:
+    import: optional:file:./secrets.properties
+
   servlet:
     multipart:
       max-file-size: 10MB
@@ -32,7 +36,32 @@ spring:
 server:
   port: ${SERVER_PORT:8080}
 
+# API keys: never commit them. Set the FINNHUB_API_KEY environment variable, or put
+#   finnhub.api.key=...
+# in an untracked secrets.properties next to where the app is started (see spring.config.import).
 finnhub:
   api:
-    key: ${FINNHUB_API_KEY:YOUR_FINNHUB_API_KEY}
+    key: ${FINNHUB_API_KEY:}
     url: https://finnhub.io/api/v1
+
+# Live stock prices for the holdings page.
+#  - Yahoo Finance (no key): NSE (.NS), BSE (.BO) and US listings. Unofficial, labelled "Delayed".
+#  - Finnhub (FINNHUB_API_KEY): US listings only on the free plan, tried before Yahoo for US.
+# Only set a provider's latency to REAL_TIME if its plan documents real-time quotes.
+market-data:
+  enabled: ${MARKET_DATA_ENABLED:true}
+  cache-ttl: 60s
+  failure-ttl: 2m
+  stale-max-age: 24h
+  request-timeout: 5s
+  auto-refresh-seconds: 60
+  max-parallel-requests: 4
+  provider-order: finnhub, yahoo
+  yahoo:
+    enabled: true
+    requests-per-minute: 60
+    latency: DELAYED
+  finnhub:
+    enabled: true
+    requests-per-minute: 50
+    latency: DELAYED

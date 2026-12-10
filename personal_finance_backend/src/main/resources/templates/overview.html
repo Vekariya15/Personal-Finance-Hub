@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#172554">
+    <title>Overview | Personal Finance Hub</title>
+    <link rel="stylesheet" th:href="@{/css/finance.css}">
+    <link rel="stylesheet" th:href="@{/css/overview.css(v=2)}">
+    <script th:src="@{/js/overview.js(v=5)}" defer></script>
+</head>
+<body data-page-kind="overview">
+<div class="app-shell">
+    <div class="sidebar-backdrop" aria-hidden="true"></div>
+    <div th:replace="~{fragments/sidebar :: sidebar('overview')}"></div>
+    <main class="main-content">
+        <div th:replace="~{fragments/header :: header('Financial overview')}"></div>
+        <div class="page-content overview-content">
+            <section class="welcome-row overview-welcome" aria-labelledby="welcome-title">
+                <div>
+                    <p class="eyebrow">YOUR FINANCIAL HEALTH</p>
+                    <h2 id="welcome-title">Your money, at a glance.</h2>
+                    <p class="welcome-copy">A clear view of your cash flow, spending and investments.</p>
+                </div>
+                <div class="period-control" role="group" aria-label="Dashboard time period">
+                    <button type="button" data-period="1" aria-pressed="false">1M</button>
+                    <button type="button" data-period="3" aria-pressed="false">3M</button>
+                    <button type="button" data-period="6" class="is-selected" aria-pressed="true">6M</button>
+                    <button type="button" data-period="9" aria-pressed="false">9M</button>
+                    <button type="button" data-period="12" aria-pressed="false">1Y</button>
+                </div>
+            </section>
+
+            <p class="overview-period-caption" id="period-caption">Loading selected period…</p>
+
+            <section class="overview-metrics" aria-label="Financial summary">
+                <article class="overview-metric metric-income">
+                    <div class="metric-heading"><span>Income</span><span class="metric-symbol">↗</span></div>
+                    <p class="metric-value privacy-sensitive" id="period-income">—</p>
+                    <p class="metric-change" id="income-change" hidden></p>
+                    <p class="metric-note">Recorded in the selected period</p>
+                </article>
+                <article class="overview-metric metric-expense">
+                    <div class="metric-heading"><span>Expenses</span><span class="metric-symbol">↘</span></div>
+                    <p class="metric-value privacy-sensitive" id="period-expenses">—</p>
+                    <p class="metric-change" id="expense-change" hidden></p>
+                    <p class="metric-note" id="daily-spend-note">Recorded in the selected period</p>
+                </article>
+                <article class="overview-metric metric-cashflow">
+                    <div class="metric-heading"><span>Net cash flow</span><span class="metric-symbol">↔</span></div>
+                    <p class="metric-value privacy-sensitive" id="period-cashflow">—</p>
+                    <p class="metric-change" id="cashflow-change" hidden></p>
+                    <p class="metric-note" id="savings-rate">Income less expenses</p>
+                </article>
+                <article class="overview-metric metric-portfolio">
+                    <div class="metric-heading">
+                        <span>Portfolio value</span>
+                        <span class="metric-symbol">◈</span>
+                    </div>
+                    <p class="metric-value privacy-sensitive" id="portfolio-value">—</p>
+                    <p class="metric-note" id="portfolio-caption">Latest reported holdings</p>
+                </article>
+            </section>
+
+            <section class="overview-metrics overview-kpis" aria-label="Financial health indicators">
+                <article class="overview-metric metric-networth">
+                    <div class="metric-heading"><span>Net worth</span><span class="metric-symbol">Σ</span></div>
+                    <p class="metric-value privacy-sensitive" id="kpi-networth">—</p>
+                    <p class="metric-note" id="kpi-networth-note">Bank, cash, deposits and INR investments today</p>
+                </article>
+                <article class="overview-metric metric-emergency">
+                    <div class="metric-heading"><span>Emergency fund</span><span class="metric-symbol">◔</span></div>
+                    <p class="metric-value" id="kpi-emergency">—</p>
+                    <p class="metric-note" id="kpi-emergency-note">Months of expenses covered by bank and cash</p>
+                </article>
+                <article class="overview-metric metric-needs">
+                    <div class="metric-heading"><span>Essential spending</span><span class="metric-symbol">⌂</span></div>
+                    <p class="metric-value" id="kpi-essential">—</p>
+                    <p class="metric-note" id="kpi-essential-note">Share of expenses on needs</p>
+                </article>
+                <article class="overview-metric metric-invest">
+                    <div class="metric-heading"><span>Investment rate</span><span class="metric-symbol">⟳</span></div>
+                    <p class="metric-value" id="kpi-investment-rate">—</p>
+                    <p class="metric-note" id="kpi-investment-note">Monthly SIPs as a share of average income</p>
+                </article>
+            </section>
+            <section class="overview-grid" aria-label="Financial charts">
+                <article class="panel overview-panel cashflow-panel">
+                    <div class="panel-heading">
+                        <div>
+                            <p class="eyebrow">CASH FLOW</p>
+                            <h2>Income vs. expenses</h2>
+                        </div>
+                        <span class="chart-legend">
+                            <span><i class="legend-income"></i>Income</span>
+                            <span><i class="legend-expense"></i>Expenses</span>
+                        </span>
+                    </div>
+                    <p class="panel-description">Monthly totals in INR for the selected period.</p>
+                    <div class="chart-host" id="cashflow-chart" aria-live="polite">
+                        <p class="chart-state">Loading cash-flow data…</p>
+                    </div>
+                </article>
+
+                <article class="panel overview-panel portfolio-panel">
+                    <div class="panel-heading">
+                        <div>
+                            <p class="eyebrow">INVESTMENTS</p>
+                            <h2>Portfolio value trend</h2>
+                        </div>
+                        <label class="currency-picker">
+                            <span class="visually-hidden">Portfolio chart currency</span>
+                            <select id="portfolio-currency" aria-label="Portfolio chart currency" disabled>
+                                <option value="">—</option>
+                            </select>
+                        </label>
+                    </div>
+                    <p class="panel-description">Latest reported market value per snapshot; currencies stay separate.</p>
+                    <div class="chart-host" id="portfolio-chart" aria-live="polite">
+                        <p class="chart-state">Loading portfolio history…</p>
+                    </div>
+                </article>
+
+                <article class="panel overview-panel overview-panel-wide">
+                    <div class="panel-heading">
+                        <div>
+                            <p class="eyebrow">SAVINGS DISCIPLINE</p>
+                            <h2>Savings rate by month</h2>
+                        </div>
+                        <span class="chart-legend">
+                            <span><i class="legend-savings"></i>Savings rate</span>
+                            <span><i class="legend-target"></i>20% target</span>
+                        </span>
+                    </div>
+                    <p class="panel-description" id="savings-trend-description">Share of each month's income left after expenses.</p>
+                    <div class="chart-host chart-host-short" id="savings-chart" aria-live="polite">
+                        <p class="chart-state">Loading savings trend…</p>
+                    </div>
+                </article>
+                <article class="panel overview-panel">
+                    <div class="panel-heading">
+                        <div>
+                            <p class="eyebrow">PORTFOLIO MIX</p>
+                            <h2>Allocation by asset type</h2>
+                        </div>
+                    </div>
+                    <p class="panel-description">Based on current reported market values.</p>
+                    <div class="allocation-list" id="allocation-list">
+                        <p class="chart-state">Loading portfolio allocation…</p>
+                    </div>
+                </article>
+
+                <article class="panel overview-panel return-panel">
+                    <div class="panel-heading">
+                        <div>
+                            <p class="eyebrow">PERFORMANCE</p>
+                            <h2>Portfolio returns</h2>
+                        </div>
+                    </div>
+                    <div class="return-summary">
+                        <div>
+                            <span class="return-label">Unrealized gain / loss</span>
+                            <strong class="privacy-sensitive" id="portfolio-gain">—</strong>
+                        </div>
+                        <div>
+                            <span class="return-label">Return on invested amount</span>
+                            <strong class="privacy-sensitive" id="portfolio-return">—</strong>
+                        </div>
+                    </div>
+                    <div class="xirr-box">
+                        <div class="xirr-heading"><span>XIRR</span><strong id="xirr-status">Not available</strong></div>
+                        <p id="xirr-explanation">An accurate XIRR needs dated external deposits and withdrawals. Stock buy/sell records alone are not enough to calculate a money-weighted portfolio return.</p>
+                    </div>
+                    <p class="return-footnote" id="return-currency-note">Returns are shown separately for each currency; no foreign-exchange conversion is applied.</p>
+                </article>
+
+                <article class="panel overview-panel spending-panel">
+                    <div class="panel-heading">
+                        <div>
+                            <p class="eyebrow">SPENDING INSIGHT</p>
+                            <h2>Where expenses go</h2>
+                        </div>
+                    </div>
+                    <p class="panel-description">Top expense categories in the selected period.</p>
+                    <div class="category-list" id="expense-categories">
+                        <p class="chart-state">Loading spending insights…</p>
+                    </div>
+                </article>
+
+                <article class="panel overview-panel">
+                    <div class="panel-heading">
+                        <div>
+                            <p class="eyebrow">SPENDING MIX</p>
+                            <h2>Needs vs. wants</h2>
+                        </div>
+                    </div>
+                    <p class="panel-description">Essentials are housing, bills, groceries, health, insurance, education and transport.</p>
+                    <div id="spending-mix" aria-live="polite">
+                        <p class="chart-state">Loading spending mix…</p>
+                    </div>
+                </article>
+                <article class="panel overview-panel">
+                    <div class="panel-heading">
+                        <div>
+                            <p class="eyebrow">NET WORTH</p>
+                            <h2>What you own today</h2>
+                        </div>
+                    </div>
+                    <p class="panel-description">Current balances; not limited to the selected period.</p>
+                    <div class="allocation-list" id="networth-breakdown">
+                        <p class="chart-state">Loading net worth…</p>
+                    </div>
+                </article>
+                <article class="panel overview-panel insight-panel">
+                    <div class="panel-heading">
+                        <div>
+                            <p class="eyebrow">FINANCIAL PULSE</p>
+                            <h2>At a glance</h2>
+                        </div>
+                    </div>
+                    <div class="pulse-list" id="financial-pulse">
+                        <p class="chart-state">Calculating your financial pulse…</p>
+                    </div>
+                </article>
+                <article class="panel overview-panel">
+                    <div class="panel-heading">
+                        <div>
+                            <p class="eyebrow">HOLDINGS</p>
+                            <h2>Top and weakest performers</h2>
+                        </div>
+                    </div>
+                    <p class="panel-description">Return on cost for each current holding.</p>
+                    <div id="movers" aria-live="polite">
+                        <p class="chart-state">Loading holdings…</p>
+                    </div>
+                </article>
+                <article class="panel overview-panel">
+                    <div class="panel-heading">
+                        <div>
+                            <p class="eyebrow">SYSTEMATIC INVESTING</p>
+                            <h2>SIP commitments</h2>
+                        </div>
+                    </div>
+                    <p class="panel-description">Running plans and instalments due in the next 30 days.</p>
+                    <div id="sip-commitments" aria-live="polite">
+                        <p class="chart-state">Loading SIP plans…</p>
+                    </div>
+                </article>
+            </section>
+            <div class="overview-error" id="overview-error" role="status" aria-live="polite" hidden></div>
+            <div th:replace="~{fragments/footer :: footer}"></div>
+        </div>
+    </main>
+</div>
+</body>
+</html>

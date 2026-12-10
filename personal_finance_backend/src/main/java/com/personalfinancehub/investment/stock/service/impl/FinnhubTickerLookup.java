@@ -14,8 +14,11 @@ public class FinnhubTickerLookup {
 
     public FinnhubTickerLookup(
             @Value("${finnhub.api.url:https://finnhub.io/api/v1}") String apiUrl,
-            @Value("${finnhub.api.key:YOUR_FINNHUB_API_KEY}") String apiKey) {
-        this.restClient = RestClient.builder().baseUrl(apiUrl).build();
+            @Value("${finnhub.api.key:}") String apiKey) {
+        this.restClient = RestClient.builder()
+                .baseUrl(apiUrl)
+                .defaultHeader("X-Finnhub-Token", apiKey == null ? "" : apiKey.trim())
+                .build();
         this.apiKey = apiKey;
     }
 
@@ -27,7 +30,6 @@ public class FinnhubTickerLookup {
                 .uri(uriBuilder -> uriBuilder
                         .path("/search")
                         .queryParam("q", companyName)
-                        .queryParam("token", apiKey)
                         .build())
                 .retrieve()
                 .body(FinnhubSearchResponse.class);

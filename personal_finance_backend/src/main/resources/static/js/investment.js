@@ -27,6 +27,17 @@
         dropdownCloseTimer: null
     };
     const formatterOptions = { day: "numeric", month: "short", year: "numeric" };
+    const HOLDING_COLUMNS = 11;
+    const LISTED_STOCK_TYPES = new Set(["INDIAN_STOCK", "US_STOCK"]);
+    const priceState = {
+        enabled: false,
+        autoRefreshSeconds: 0,
+        providers: [],
+        timer: null,
+        inFlight: false,
+        lastRefreshedAt: null,
+        lastError: null
+    };
 
     function byId(id) {
         return document.getElementById(id);
@@ -129,7 +140,12 @@
         if (!value) {
             return "—";
         }
-        const date = new Date(value);
+        // "YYYY-MM-DD" alone parses as UTC midnight, which shows the previous day
+        // west of UTC; build date-only values in local time instead.
+        const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value));
+        const date = dateOnly
+            ? new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]))
+            : new Date(value);
         if (Number.isNaN(date.getTime())) {
             return String(value);
         }
@@ -203,7 +219,7 @@
             const message = tbody.firstElementChild.appendChild(
                 element("td", "table-message", "No holdings match these filters.")
             );
-            message.colSpan = 9;
+            message.colSpan = HOLDING_COLUMNS;
             return;
         }
         holdings.forEach((holding) => {
@@ -223,9 +239,11 @@
             const quantityCell = cell(row, "");
             quantityCell.append(element("span", "", formatQuantity(holding.quantity)));
             cell(row, formatMoney(holding.averagePrice, holding.currencyCode));
-            cell(row, formatMoney(holding.investedAmount, holding.currencyCode));
+            renderCurrentPriceCell(row, holding);
+            cell(row, formatMoney(effectiveInvestment(holding), holding.currencyCode));
             cell(row, formatMoney(holding.marketValue, holding.currencyCode));
-            cell(row, formatDate(holding.snapshotDate));
+            renderProfitLossCell(row, holding);
+            renderPriceAsOfCell(row, holding);
             const actions = cell(row, "");
             actions.classList.add("holding-row-actions");
             const edit = element("button", "button button-secondary", "Edit");
@@ -270,6 +288,108 @@
         });
     }
 
+    function toNumber(value) {
+        if (value === null || value === undefined || value === "") {
+            return null;
+        }
+        const number = Number(value);
+        return Number.isFinite(number) ? number : null;
+    }
+
+    /** Recorded invested amount, else quantity × average purchase price (matches the server). */
+    function effectiveInvestment(holding) {
+        const invested = toNumber(holding.investedAmount);
+        if (invested !== null) {
+            return invested;
+        }
+        const quantity = toNumber(holding.quantity);
+        const average = toNumber(holding.averagePrice);
+        return quantity !== null && average !== null
+            ? Math.round(quantity * average * 100) / 100
+            : null;
+    }
+
+    function formatSignedMoney(value, currency) {
+        const formatted = formatMoney(Math.abs(value), currency);
+        if (value > 0) {
+            return `+${formatted}`;
+        }
+        return value < 0 ? `−${formatted}` : formatted;
+    }
+
+    function formatPercent(value) {
+        if (value === null) {
+            return "";
+        }
+        const sign = value > 0 ? "+" : value < 0 ? "−" : "";
+        return `${sign}${Math.abs(value).toFixed(2)}%`;
+    }
+
+    function pnlClass(value) {
+        if (value > 0) {
+            return "pnl-positive";
+        }
+        return value < 0 ? "pnl-negative" : "pnl-flat";
+    }
+
+    function formatTime(value) {
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) {
+            return "—";
+        }
+        const sameDay = date.toDateString() === new Date().toDateString();
+        return new Intl.DateTimeFormat("en-IN", sameDay
+            ? { hour: "numeric", minute: "2-digit" }
+            : { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(date);
+    }
+
+    function renderCurrentPriceCell(row, holding) {
+        const td = cell(row, "");
+        td.append(element("span", "", formatMoney(holding.currentPrice, holding.currencyCode)));
+        if (holding.priceStatus === "STALE") {
+            td.append(element("span", "price-flag price-flag-stale", "Stale"));
+        } else if (holding.priceStatus === "UNAVAILABLE") {
+            td.append(element("span", "price-flag price-flag-error", "No live price"));
+        }
+        if (holding.priceMessage) {
+            td.title = holding.priceMessage;
+        }
+    }
+
+    function renderProfitLossCell(row, holding) {
+        const pnl = toNumber(holding.profitLoss);
+        if (pnl === null) {
+            cell(row, "—");
+            return;
+        }
+        const td = cell(row, "", `pnl-cell ${pnlClass(pnl)}`);
+        td.append(element("span", "pnl-amount", formatSignedMoney(pnl, holding.currencyCode)));
+        const percent = toNumber(holding.profitLossPercent);
+        if (percent !== null) {
+            td.append(element("span", "pnl-percent", formatPercent(percent)));
+        }
+    }
+
+    /**
+     * Live quotes show their provider's latency label ("Delayed", "End of day", or
+     * "Real-time" only when the server says so) and the quote time; otherwise the snapshot date.
+     */
+    function renderPriceAsOfCell(row, holding) {
+        const td = cell(row, "");
+        if ((holding.priceStatus === "QUOTED" || holding.priceStatus === "STALE") && holding.priceAsOf) {
+            td.append(element("span", "", formatTime(holding.priceAsOf)));
+            const details = [holding.priceLatencyLabel || "Delayed", holding.priceSource]
+                .filter(Boolean).join(" · ");
+            td.append(element("span", "secondary-text", details));
+            if (holding.marketOpen === false) {
+                td.append(element("span", "secondary-text", "Market closed"));
+            }
+            return;
+        }
+        td.append(element("span", "", formatDate(holding.snapshotDate)));
+        td.append(element("span", "secondary-text", "Snapshot value"));
+    }
+
     async function showInlineTransactions(holding) {
         window.clearTimeout(stockTransactionState.dropdownCloseTimer);
         stockTransactionState.holding = holding;
@@ -291,7 +411,7 @@
 
         const detailsRow = element("tr", "holding-transactions-dropdown");
         const detailsCell = cell(detailsRow, "");
-        detailsCell.colSpan = 9;
+        detailsCell.colSpan = HOLDING_COLUMNS;
         const panel = element("section", "holding-transactions-panel");
         panel.setAttribute("aria-label", `${holding.symbol} transactions`);
         panel.addEventListener("mouseenter", () => {
@@ -570,16 +690,44 @@
             if (holding.marketValue !== null && holding.marketValue !== undefined) {
                 total.marketValue = (total.marketValue || 0) + Number(holding.marketValue);
             }
+            // P&L totals only count positions with both a cost and a current value.
+            const pnl = toNumber(holding.profitLoss);
+            const cost = effectiveInvestment(holding);
+            if (pnl !== null && cost !== null) {
+                total.profitLoss = (total.profitLoss || 0) + pnl;
+                total.pnlCost = (total.pnlCost || 0) + cost;
+            }
         });
         const summaries = [...totals.values()].sort((left, right) =>
             left.currencyCode.localeCompare(right.currencyCode)
         );
         renderCurrencyTotals("invested-totals", summaries, "investedAmount");
         renderCurrencyTotals("market-totals", summaries, "marketValue");
+        renderProfitLossTotals(summaries);
         byId("holdings-heading").textContent = assetTypeLabels[accountState.assetType];
         byId("holdings-empty").querySelector("h3").textContent =
             `No ${assetTypeLabels[accountState.assetType].toLowerCase()} to show yet`;
         renderHoldings(holdings);
+    }
+
+    function renderProfitLossTotals(summaries) {
+        const container = byId("pnl-totals");
+        container.replaceChildren();
+        const populated = summaries.filter((total) => total.profitLoss !== undefined);
+        if (!populated.length) {
+            container.append(element("p", "summary-amount", "—"));
+            return;
+        }
+        populated.forEach((total) => {
+            const pnl = Math.round(total.profitLoss * 100) / 100;
+            const amount = element("p", `summary-amount currency-total ${pnlClass(pnl)}`,
+                formatSignedMoney(pnl, total.currencyCode));
+            if (total.pnlCost > 0) {
+                amount.append(element("span", "pnl-total-percent", formatPercent(pnl / total.pnlCost * 100)));
+            }
+            amount.append(element("span", "currency-code", total.currencyCode));
+            container.append(amount);
+        });
     }
 
     function renderSipPlans(plans) {
@@ -787,25 +935,125 @@
         void loadSipPlans();
     }
 
+    function readAutoRefreshPreference() {
+        try {
+            return window.localStorage.getItem("pfh.priceAutoRefresh") !== "off";
+        } catch {
+            return true;
+        }
+    }
+
+    function saveAutoRefreshPreference(enabled) {
+        try {
+            window.localStorage.setItem("pfh.priceAutoRefresh", enabled ? "on" : "off");
+        } catch {
+            // Storage can be unavailable (private mode); the toggle still works for this visit.
+        }
+    }
+
+    async function loadMarketDataStatus() {
+        try {
+            const status = await request(`${API}/market-data/status`);
+            priceState.enabled = Boolean(status.enabled);
+            priceState.autoRefreshSeconds = Number(status.autoRefreshSeconds) || 0;
+            priceState.providers = status.providers || [];
+        } catch {
+            priceState.enabled = false;
+            priceState.autoRefreshSeconds = 0;
+            priceState.providers = [];
+        }
+    }
+
+    function notePriceRefresh(error) {
+        priceState.lastRefreshedAt = new Date();
+        priceState.lastError = error ? error.message : null;
+        renderPriceStatus();
+    }
+
+    /** One-line summary of where prices came from. Never claims real-time unless the server does. */
+    function renderPriceStatus() {
+        const target = byId("price-status");
+        if (!target) {
+            return;
+        }
+        target.classList.remove("is-warning");
+        if (!priceState.enabled) {
+            target.textContent = "Live prices are off. Values are from your latest holdings snapshot.";
+            return;
+        }
+        const holdings = (accountState.dashboard ? accountState.dashboard.holdings : [])
+            .filter((holding) => LISTED_STOCK_TYPES.has(holding.assetType));
+        if (priceState.lastError) {
+            target.textContent = `Live prices could not be loaded (${priceState.lastError}). Showing snapshot values.`;
+            target.classList.add("is-warning");
+            return;
+        }
+        if (!holdings.length) {
+            target.textContent = "No listed stocks to price. Mutual funds, crypto and bonds use the values you enter.";
+            return;
+        }
+        const priced = holdings.filter((holding) =>
+            holding.priceStatus === "QUOTED" || holding.priceStatus === "STALE");
+        const sources = [...new Set(priced.map((holding) =>
+            `${holding.priceLatencyLabel || "Delayed"} quotes from ${holding.priceSource}`))];
+        const parts = [];
+        parts.push(sources.length ? sources.join(", ") : "No live quotes yet");
+        if (priceState.lastRefreshedAt) {
+            parts.push(`checked ${formatTime(priceState.lastRefreshedAt)}`);
+        }
+        const stale = holdings.filter((holding) => holding.priceStatus === "STALE").length;
+        const unavailable = holdings.filter((holding) => holding.priceStatus === "UNAVAILABLE").length;
+        if (stale) {
+            parts.push(`${stale} showing last known price`);
+        }
+        if (unavailable) {
+            parts.push(`${unavailable} without a live price (snapshot value shown)`);
+        }
+        target.textContent = parts.join(" · ");
+        target.classList.toggle("is-warning", Boolean(stale || unavailable));
+    }
+
     async function loadDashboard() {
         const query = dashboardQuery();
-        const url = `${API}/holdings${query.size ? `?${query}` : ""}`;
+        const suffix = query.size ? `?${query}` : "";
         try {
-            const dashboard = await request(url);
+            let dashboard;
+            if (priceState.enabled) {
+                try {
+                    dashboard = await request(
+                        `${API}/holdings/refresh-market-values${suffix}`,
+                        { method: "POST" }
+                    );
+                    priceState.lastError = null;
+                    priceState.lastRefreshedAt = new Date();
+                } catch (priceError) {
+                    // Prices are optional: fall back to snapshot values rather than an empty table.
+                    priceState.lastError = priceError.message;
+                    dashboard = await request(`${API}/holdings${suffix}`);
+                }
+            } else {
+                dashboard = await request(`${API}/holdings${suffix}`);
+            }
             renderDashboard(dashboard);
+            renderPriceStatus();
             setNotice("dashboard-error", "", false);
             return dashboard;
         } catch (error) {
             setNotice("dashboard-error", error.message, false);
             byId("holdings-list").replaceChildren();
             const row = element("tr");
-            cell(row, "Holdings could not be loaded.", "table-message").colSpan = 9;
+            cell(row, "Holdings could not be loaded.", "table-message").colSpan = HOLDING_COLUMNS;
             byId("holdings-list").append(row);
             return null;
         }
     }
 
-    async function refreshMarketValues() {
+    async function refreshMarketValues(options) {
+        const silent = Boolean(options && options.silent);
+        if (priceState.inFlight) {
+            return;
+        }
+        priceState.inFlight = true;
         const button = byId("refresh-market-values");
         button.disabled = true;
         button.classList.add("is-refreshing");
@@ -817,25 +1065,87 @@
                 { method: "POST" }
             );
             renderDashboard(dashboard);
-            setNotice("dashboard-error", "Market prices and portfolio values refreshed.", true);
+            notePriceRefresh(null);
+            if (!silent) {
+                setNotice("dashboard-error", "Prices checked. Quotes are reused for up to a minute.", true);
+            }
         } catch (error) {
-            setNotice("dashboard-error", error.message, false);
+            notePriceRefresh(error);
+            if (!silent) {
+                setNotice("dashboard-error", error.message, false);
+            }
         } finally {
+            priceState.inFlight = false;
             button.disabled = false;
             button.classList.remove("is-refreshing");
             button.removeAttribute("aria-busy");
         }
     }
 
+    function autoRefreshTick() {
+        const dialog = byId("holding-editor-dialog");
+        // Skip while the tab is hidden or the user is working in a row, so nothing is re-rendered under them.
+        if (document.hidden || priceState.inFlight
+                || stockTransactionState.inlineHoldingId !== null
+                || (dialog && dialog.open)) {
+            return;
+        }
+        void refreshMarketValues({ silent: true });
+    }
+
+    function scheduleAutoRefresh() {
+        window.clearInterval(priceState.timer);
+        priceState.timer = null;
+        const checkbox = byId("price-auto-refresh");
+        const label = byId("price-auto-refresh-label");
+        if (!priceState.enabled || priceState.autoRefreshSeconds <= 0) {
+            checkbox.checked = false;
+            checkbox.disabled = true;
+            label.textContent = "Auto-refresh off";
+            return;
+        }
+        checkbox.disabled = false;
+        label.textContent = `Auto-refresh every ${priceState.autoRefreshSeconds}s`;
+        if (checkbox.checked) {
+            priceState.timer = window.setInterval(autoRefreshTick, priceState.autoRefreshSeconds * 1000);
+        }
+    }
+
+    function initializePriceRefresh() {
+        const checkbox = byId("price-auto-refresh");
+        checkbox.checked = readAutoRefreshPreference();
+        checkbox.addEventListener("change", () => {
+            saveAutoRefreshPreference(checkbox.checked);
+            scheduleAutoRefresh();
+        });
+        document.addEventListener("visibilitychange", () => {
+            if (document.hidden || !checkbox.checked || !priceState.enabled
+                    || priceState.autoRefreshSeconds <= 0) {
+                return;
+            }
+            const age = priceState.lastRefreshedAt ? Date.now() - priceState.lastRefreshedAt.getTime() : Infinity;
+            if (age >= priceState.autoRefreshSeconds * 1000) {
+                autoRefreshTick();
+            }
+        });
+        scheduleAutoRefresh();
+    }
+
     async function initializeDashboard() {
         initializeSipManagement();
         try {
-            const [platforms, accounts] = await Promise.all([loadPlatforms(), loadAccounts()]);
+            const [platforms, accounts] = await Promise.all([
+                loadPlatforms(),
+                loadAccounts(),
+                loadMarketDataStatus()
+            ]);
             accountState.accounts = accounts;
             populateBrokerFilter(platforms);
             populateAccountFilter(accounts);
             populateManualAccountSelect(accounts);
-            byId("refresh-market-values").addEventListener("click", refreshMarketValues);
+            byId("refresh-market-values").addEventListener(
+                "click", () => refreshMarketValues({ silent: false }));
+            initializePriceRefresh();
             byId("investment-asset-tabs").addEventListener("click", (event) => {
                 const button = event.target.closest("[data-asset-type]");
                 if (!button) {

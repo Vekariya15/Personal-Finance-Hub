@@ -23,7 +23,7 @@
 
 .investment-summary-grid {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 12px;
 }
 
@@ -1204,5 +1204,113 @@ body[data-page-kind="investment-dashboard"] .topbar-context {
     .holding-editor-fields {
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 9px;
+    }
+}
+
+/* Live prices and profit/loss */
+.price-status-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    margin: 0 0 12px;
+    padding: 9px 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--canvas);
+}
+
+.price-status-text {
+    margin: 0;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.price-status-text.is-warning {
+    color: #9a5b00;
+}
+
+.price-auto-refresh {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.th-note {
+    display: block;
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 500;
+}
+
+.pnl-cell .pnl-amount,
+.pnl-cell .pnl-percent {
+    display: block;
+    white-space: nowrap;
+}
+
+.pnl-cell .pnl-percent {
+    font-size: 11px;
+}
+
+.pnl-positive {
+    color: var(--green);
+}
+
+.pnl-negative {
+    color: var(--red);
+}
+
+.pnl-flat {
+    color: var(--muted);
+}
+
+.pnl-total-percent {
+    margin-left: 6px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.price-flag {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 700;
+    white-space: nowrap;
+    vertical-align: middle;
+}
+
+.price-flag-stale {
+    color: #9a5b00;
+    background: #fff4e0;
+}
+
+.price-flag-error {
+    color: var(--red);
+    background: var(--red-soft);
+}
+
+@media (max-width: 1500px) {
+    .investment-summary-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 1200px) {
+    .investment-summary-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 680px) {
+    .investment-summary-grid {
+        grid-template-columns: 1fr;
     }
 }

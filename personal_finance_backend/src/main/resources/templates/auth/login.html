@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#172554">
+    <title>Sign in | Personal Finance Hub</title>
+    <link rel="stylesheet" th:href="@{/css/finance.css}">
+    <link rel="stylesheet" th:href="@{/css/auth.css(v=1)}">
+</head>
+<body class="auth-page">
+<main class="auth-shell">
+    <section class="auth-card" aria-labelledby="auth-title">
+        <div class="auth-brand">
+            <span class="brand-mark" aria-hidden="true">PF</span>
+            <span class="auth-brand-name">Finance<span>Hub</span></span>
+        </div>
+        <p class="eyebrow">WELCOME BACK</p>
+        <h1 id="auth-title">Sign in</h1>
+        <p class="auth-copy">Your income, expenses, bank accounts and portfolio — visible only to you.</p>
+
+        <div class="auth-notice is-error" role="alert" th:if="${param.error}">
+            Incorrect username or password.
+        </div>
+        <div class="auth-notice" role="status" th:if="${param.logout}">You have been signed out.</div>
+        <div class="auth-notice" role="status" th:if="${param.expired}">Your session ended. Please sign in again.</div>
+        <div class="auth-notice" role="status" th:if="${param.registered}">Account created. Please sign in.</div>
+
+        <form class="auth-form" th:action="@{/login}" method="post">
+            <label class="auth-field" for="username">Username
+                <input id="username" name="username" type="text" autocomplete="username"
+                       autocapitalize="none" spellcheck="false" required autofocus>
+            </label>
+            <label class="auth-field" for="password">Password
+                <input id="password" name="password" type="password" autocomplete="current-password" required>
+            </label>
+            <button class="button button-primary auth-submit" type="submit">Sign in</button>
+        </form>
+        <p class="auth-switch">New here? <a th:href="@{/register}">Create an account</a></p>
+    </section>
+</main>
+</body>
+</html>

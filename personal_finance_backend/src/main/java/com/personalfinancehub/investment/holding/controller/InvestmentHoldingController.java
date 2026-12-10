@@ -46,6 +46,17 @@ public class InvestmentHoldingController {
         return ResponseEntity.ok(holdingService.refreshMarketValues(platform, accountId));
     }
 
+    @GetMapping("/history")
+    public List<com.personalfinancehub.investment.holding.dto.PortfolioHistoryPoint> getPortfolioHistory(
+            @RequestParam @org.springframework.format.annotation.DateTimeFormat(
+                    iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE)
+            java.time.LocalDate fromDate,
+            @RequestParam @org.springframework.format.annotation.DateTimeFormat(
+                    iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE)
+            java.time.LocalDate toDate) {
+        return holdingService.getPortfolioHistory(fromDate, toDate);
+    }
+
     @GetMapping("/snapshots")
     public ResponseEntity<List<HoldingSnapshotResponse>> getSnapshots(
             @RequestParam(required = false) Long accountId) {

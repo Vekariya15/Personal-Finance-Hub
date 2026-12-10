@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#172554">
+    <title>Create account | Personal Finance Hub</title>
+    <link rel="stylesheet" th:href="@{/css/finance.css}">
+    <link rel="stylesheet" th:href="@{/css/auth.css(v=1)}">
+</head>
+<body class="auth-page">
+<main class="auth-shell">
+    <section class="auth-card" aria-labelledby="auth-title">
+        <div class="auth-brand">
+            <span class="brand-mark" aria-hidden="true">PF</span>
+            <span class="auth-brand-name">Finance<span>Hub</span></span>
+        </div>
+        <p class="eyebrow">GET STARTED</p>
+        <h1 id="auth-title">Create your account</h1>
+        <p class="auth-copy">Each account has its own private income, expenses, bank accounts and portfolio.</p>
+
+        <div class="auth-notice is-error" role="alert" th:if="${error}" th:text="${error}">Error</div>
+
+        <form class="auth-form" th:action="@{/register}" th:object="${form}" method="post">
+            <label class="auth-field" for="username">Username
+                <input id="username" th:field="*{username}" type="text" autocomplete="username"
+                       autocapitalize="none" spellcheck="false" minlength="3" maxlength="40"
+                       pattern="[A-Za-z0-9._\-]{3,40}" required autofocus>
+                <small>3–40 characters: letters, numbers, dot, dash or underscore.</small>
+            </label>
+            <label class="auth-field" for="displayName">Display name <span class="auth-optional">(optional)</span>
+                <input id="displayName" th:field="*{displayName}" type="text" autocomplete="name" maxlength="80">
+            </label>
+            <label class="auth-field" for="password">Password
+                <input id="password" th:field="*{password}" type="password" autocomplete="new-password"
+                       minlength="8" maxlength="72" required>
+                <small>At least 8 characters.</small>
+            </label>
+            <label class="auth-field" for="confirmPassword">Confirm password
+                <input id="confirmPassword" th:field="*{confirmPassword}" type="password"
+                       autocomplete="new-password" minlength="8" maxlength="72" required>
+            </label>
+            <button class="button button-primary auth-submit" type="submit">Create account</button>
+        </form>
+        <p class="auth-switch">Already have an account? <a th:href="@{/login}">Sign in</a></p>
+    </section>
+</main>
+</body>
+</html>

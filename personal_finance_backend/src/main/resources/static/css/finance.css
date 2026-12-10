@@ -267,6 +267,53 @@ textarea:focus-visible {
     font-size: 12px;
 }
 
+.privacy-toggle {
+    display: grid;
+    width: 34px;
+    height: 34px;
+    place-items: center;
+    margin-left: 4px;
+    border: 1px solid #e3e9f1;
+    border-radius: 9px;
+    color: #64738a;
+    background: #fff;
+    cursor: pointer;
+    transition: color .16s ease, background .16s ease, border-color .16s ease;
+}
+
+.privacy-toggle:hover {
+    border-color: #cbd5e3;
+    color: #273d60;
+    background: #f7f9fc;
+}
+
+.privacy-toggle svg {
+    width: 17px;
+    height: 17px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.7;
+}
+
+.privacy-eye-off {
+    display: none;
+}
+
+body.values-hidden .privacy-eye {
+    display: none;
+}
+
+body.values-hidden .privacy-eye-off {
+    display: block;
+}
+
+body.values-hidden .privacy-sensitive {
+    filter: blur(7px);
+    user-select: none;
+}
+
 .status-dot {
     width: 7px;
     height: 7px;
@@ -1028,7 +1075,20 @@ textarea:focus-visible {
     }
 
     .topbar-context {
+        display: flex;
+        flex: 0 0 auto;
+        gap: 0;
+    }
+
+    .topbar-context .status-dot,
+    .topbar-context > span:not(.status-dot) {
         display: none;
+    }
+
+    .privacy-toggle {
+        width: 36px;
+        height: 36px;
+        margin-left: 0;
     }
 
     .page-content {
@@ -1114,5 +1174,53 @@ textarea:focus-visible {
         animation-duration: .01ms !important;
         animation-iteration-count: 1 !important;
         transition-duration: .01ms !important;
+    }
+}
+
+/* Signed-in user and sign-out in the top bar */
+.user-menu {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: 6px;
+    padding-left: 12px;
+    border-left: 1px solid var(--line);
+}
+
+.user-avatar {
+    display: grid;
+    width: 30px;
+    height: 30px;
+    place-items: center;
+    border-radius: 50%;
+    color: #fff;
+    background: var(--blue);
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.user-name {
+    max-width: 140px;
+    overflow: hidden;
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.user-signout {
+    margin: 0;
+}
+
+.user-signout .button {
+    min-height: 32px;
+    padding: 5px 10px;
+    font-size: 12px;
+}
+
+@media (max-width: 680px) {
+    .user-name {
+        display: none;
     }
 }

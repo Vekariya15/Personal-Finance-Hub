@@ -2,6 +2,7 @@ package com.personalfinancehub.service;
 
 import com.personalfinancehub.dto.FinancialTransactionResponse;
 import com.personalfinancehub.dto.MonthlyFinancialSummaryResponse;
+import com.personalfinancehub.dto.PeriodFinancialSummaryResponse;
 import com.personalfinancehub.dto.SaveFinancialTransactionRequest;
 import com.personalfinancehub.enums.FinancialCategory;
 import com.personalfinancehub.enums.TransactionType;
@@ -90,4 +91,14 @@ public interface FinancialTransactionService {
     List<FinancialCategory> getCategories(
             TransactionType type
     );
+
+    /**
+     * Calculates cash-flow KPIs for an optional inclusive date range. A missing
+     * bound defaults to the earliest or latest active transaction.
+     *
+     * @param fromDate optional inclusive start date
+     * @param toDate optional inclusive end date
+     * @return totals, savings rate, monthly averages, monthly series and category mix
+     */
+    PeriodFinancialSummaryResponse getPeriodSummary(LocalDate fromDate, LocalDate toDate);
 }

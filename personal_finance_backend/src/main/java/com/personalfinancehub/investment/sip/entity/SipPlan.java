@@ -24,6 +24,16 @@ public class SipPlan {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /**
+     * Owning user. Hibernate fills it from the signed-in user on insert and adds
+     * {@code owner_id = <current user>} to every query, so users only see their own rows.
+     * Rows that existed before sign-in get -1 (unclaimed) until the first user registers.
+     */
+    @org.hibernate.annotations.TenantId
+    @org.hibernate.annotations.ColumnDefault("-1")
+    @jakarta.persistence.Column(name = "owner_id", updatable = false)
+    private Long ownerId;
+
     @Column(name = "scheme_name", nullable = false, length = 180)
     private String schemeName;
 
@@ -83,6 +93,10 @@ public class SipPlan {
     @PreUpdate
     void onUpdate() {
         updatedAt = Instant.now();
+    }
+
+    public Long getOwnerId() {
+        return ownerId;
     }
 
     public Long getId() {

@@ -1,7 +1,9 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <body>
 <header class="topbar" th:fragment="header(title)">
+    <!-- Not deferred: must wrap fetch() before the page's deferred scripts run. -->
+    <script th:src="@{/js/csrf.js(v=1)}"></script>
     <div class="topbar-title">
         <button class="mobile-menu-button" type="button" aria-label="Open navigation" aria-controls="app-sidebar">
             <span aria-hidden="true">☰</span>
@@ -14,7 +16,27 @@
     <div class="topbar-context">
         <span class="status-dot" aria-hidden="true"></span>
         <span>Finance overview</span>
+        <button class="privacy-toggle" id="privacy-toggle" type="button" aria-label="Hide financial values"
+                aria-pressed="false" title="Hide financial values">
+            <svg class="privacy-eye" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M2.5 12s3.4-6.2 9.5-6.2 9.5 6.2 9.5 6.2-3.4 6.2-9.5 6.2S2.5 12 2.5 12Z"></path>
+                <circle cx="12" cy="12" r="2.7"></circle>
+            </svg>
+            <svg class="privacy-eye-off" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m3 3 18 18M10.6 6a9 9 0 0 1 1.4-.1c6.1 0 9.5 6.1 9.5 6.1a16 16 0 0 1-3.2 3.8M6.2 6.8C3.8 8.3 2.5 12 2.5 12s3.4 6.1 9.5 6.1c1.2 0 2.3-.3 3.2-.7"></path>
+                <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"></path>
+            </svg>
+        </button>
+        <div class="user-menu" sec:authorize="isAuthenticated()">
+            <span class="user-avatar" aria-hidden="true"
+                  th:text="${#strings.toUpperCase(#strings.substring(#authentication.principal.displayName, 0, 1))}">U</span>
+            <span class="user-name" th:text="${#authentication.principal.displayName}">User</span>
+            <form class="user-signout" th:action="@{/logout}" method="post">
+                <button class="button button-quiet" type="submit">Sign out</button>
+            </form>
+        </div>
     </div>
+    <script th:src="@{/js/privacy.js}" defer></script>
 </header>
 </body>
 </html>

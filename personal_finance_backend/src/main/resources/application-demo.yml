@@ -1,0 +1,19 @@
+# Demo profile: an in-memory database filled with realistic sample data on startup.
+# Run with:  ./mvnw spring-boot:run -Dspring-boot.run.profiles=demo
+# Nothing is written to the PostgreSQL database used by the default profile.
+spring:
+  datasource:
+    url: jdbc:h2:mem:financehub-demo;DB_CLOSE_DELAY=-1;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH
+    username: sa
+    password: ""
+    driver-class-name: org.h2.Driver
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+
+# Demo sign-in. The seeded sample data belongs to this user; accounts you register start empty.
+# These credentials only exist in the in-memory demo database.
+demo:
+  user:
+    username: demo
+    password: demo-pass-2026

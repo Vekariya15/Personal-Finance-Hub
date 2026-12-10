@@ -4,6 +4,7 @@ import com.personalfinancehub.common.exception.ResourceNotFoundException;
 
 import com.personalfinancehub.dto.FinancialTransactionResponse;
 import com.personalfinancehub.dto.MonthlyFinancialSummaryResponse;
+import com.personalfinancehub.dto.PeriodFinancialSummaryResponse;
 import com.personalfinancehub.dto.SaveFinancialTransactionRequest;
 import com.personalfinancehub.entity.FinancialTransaction;
 import com.personalfinancehub.enums.FinancialCategory;
@@ -26,6 +27,9 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.EnumMap;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.List;
 
 /**
@@ -271,6 +275,147 @@ public class FinancialTransactionServiceImpl
         );
         logger.debug("Calculated monthly summary for {}-{}", year, month);
         return summary;
+    }
+
+    /**
+     * Calculates cash-flow KPIs for an optional inclusive date range.
+     *
+     * @param fromDate optional inclusive start date
+     * @param toDate optional inclusive end date
+     * @return period totals, savings rate, averages, monthly series and category mix
+     */
+    @Override
+    public PeriodFinancialSummaryResponse getPeriodSummary(
+            LocalDate fromDate,
+            LocalDate toDate) {
+
+        validateDateRange(fromDate, toDate);
+        List<FinancialTransaction> transactions = transactionRepository.findAll(
+                activeInRange(fromDate, toDate),
+                Sort.by(Sort.Order.asc("transactionDate"), Sort.Order.asc("id")));
+
+        LocalDate effectiveFrom = fromDate != null ? fromDate
+                : transactions.isEmpty() ? null : transactions.get(0).getTransactionDate();
+        LocalDate effectiveTo = toDate != null ? toDate
+                : transactions.isEmpty() ? null
+                : transactions.get(transactions.size() - 1).getTransactionDate();
+
+        Map<YearMonth, BigDecimal[]> monthly = new LinkedHashMap<>();
+        if (effectiveFrom != null && effectiveTo != null) {
+            for (YearMonth month = YearMonth.from(effectiveFrom);
+                    !month.isAfter(YearMonth.from(effectiveTo));
+                    month = month.plusMonths(1)) {
+                monthly.put(month, new BigDecimal[] {BigDecimal.ZERO, BigDecimal.ZERO});
+            }
+        }
+
+        BigDecimal income = BigDecimal.ZERO;
+        BigDecimal expense = BigDecimal.ZERO;
+        long incomeCount = 0;
+        long expenseCount = 0;
+        Map<FinancialCategory, BigDecimal> incomeByCategory = new EnumMap<>(FinancialCategory.class);
+        Map<FinancialCategory, BigDecimal> expenseByCategory = new EnumMap<>(FinancialCategory.class);
+        Map<FinancialCategory, Long> countByCategory = new EnumMap<>(FinancialCategory.class);
+        for (FinancialTransaction transaction : transactions) {
+            boolean isIncome = transaction.getTransactionType() == TransactionType.INCOME;
+            BigDecimal amount = transaction.getAmount();
+            if (isIncome) {
+                income = income.add(amount);
+                incomeCount++;
+                incomeByCategory.merge(transaction.getCategory(), amount, BigDecimal::add);
+            } else {
+                expense = expense.add(amount);
+                expenseCount++;
+                expenseByCategory.merge(transaction.getCategory(), amount, BigDecimal::add);
+            }
+            countByCategory.merge(transaction.getCategory(), 1L, Long::sum);
+            BigDecimal[] bucket = monthly.get(YearMonth.from(transaction.getTransactionDate()));
+            if (bucket != null) {
+                bucket[isIncome ? 0 : 1] = bucket[isIncome ? 0 : 1].add(amount);
+            }
+        }
+
+        BigDecimal net = income.subtract(expense);
+        int monthCount = monthly.size();
+        // Averages use only calendar months the range covers completely, so a
+        // month-to-date period does not drag the monthly average down.
+        int fullMonths = 0;
+        BigDecimal fullMonthIncome = BigDecimal.ZERO;
+        BigDecimal fullMonthExpense = BigDecimal.ZERO;
+        for (Map.Entry<YearMonth, BigDecimal[]> entry : monthly.entrySet()) {
+            if (!entry.getKey().atDay(1).isBefore(effectiveFrom)
+                    && !entry.getKey().atEndOfMonth().isAfter(effectiveTo)) {
+                fullMonths++;
+                fullMonthIncome = fullMonthIncome.add(entry.getValue()[0]);
+                fullMonthExpense = fullMonthExpense.add(entry.getValue()[1]);
+            }
+        }
+        String savingsRate = income.signum() == 0 ? null : formatAmount(percentage(net, income));
+        List<PeriodFinancialSummaryResponse.MonthlyCashFlow> months = monthly.entrySet().stream()
+                .map(entry -> new PeriodFinancialSummaryResponse.MonthlyCashFlow(
+                        entry.getKey().toString(),
+                        formatAmount(entry.getValue()[0]),
+                        formatAmount(entry.getValue()[1]),
+                        formatAmount(entry.getValue()[0].subtract(entry.getValue()[1]))))
+                .toList();
+
+        return new PeriodFinancialSummaryResponse(
+                effectiveFrom,
+                effectiveTo,
+                formatAmount(income),
+                formatAmount(expense),
+                formatAmount(net),
+                savingsRate,
+                incomeCount,
+                expenseCount,
+                monthCount,
+                fullMonths,
+                fullMonths == 0 ? null : formatAmount(fullMonthIncome.divide(
+                        BigDecimal.valueOf(fullMonths), 2, RoundingMode.HALF_UP)),
+                fullMonths == 0 ? null : formatAmount(fullMonthExpense.divide(
+                        BigDecimal.valueOf(fullMonths), 2, RoundingMode.HALF_UP)),
+                months,
+                categoryTotals(incomeByCategory, countByCategory, income),
+                categoryTotals(expenseByCategory, countByCategory, expense));
+    }
+
+    private static List<PeriodFinancialSummaryResponse.CategoryTotal> categoryTotals(
+            Map<FinancialCategory, BigDecimal> totals,
+            Map<FinancialCategory, Long> counts,
+            BigDecimal grandTotal) {
+        return totals.entrySet().stream()
+                .sorted(Map.Entry.<FinancialCategory, BigDecimal>comparingByValue().reversed()
+                        .thenComparing(Map.Entry.comparingByKey()))
+                .map(entry -> new PeriodFinancialSummaryResponse.CategoryTotal(
+                        entry.getKey(),
+                        entry.getValue().setScale(2, RoundingMode.HALF_UP).toPlainString(),
+                        counts.getOrDefault(entry.getKey(), 0L),
+                        percentage(entry.getValue(), grandTotal)
+                                .setScale(2, RoundingMode.HALF_UP).toPlainString()))
+                .toList();
+    }
+
+    private static BigDecimal percentage(BigDecimal part, BigDecimal whole) {
+        return part.multiply(BigDecimal.valueOf(100))
+                .divide(whole, 2, RoundingMode.HALF_UP);
+    }
+
+    private static Specification<FinancialTransaction> activeInRange(
+            LocalDate fromDate, LocalDate toDate) {
+        return (root, query, criteriaBuilder) -> {
+            List<jakarta.persistence.criteria.Predicate> predicates = new ArrayList<>();
+            predicates.add(criteriaBuilder.isFalse(root.get("deleted")));
+            if (fromDate != null) {
+                predicates.add(criteriaBuilder.greaterThanOrEqualTo(
+                        root.get("transactionDate"), fromDate));
+            }
+            if (toDate != null) {
+                predicates.add(criteriaBuilder.lessThanOrEqualTo(
+                        root.get("transactionDate"), toDate));
+            }
+            return criteriaBuilder.and(
+                    predicates.toArray(jakarta.persistence.criteria.Predicate[]::new));
+        };
     }
 
     /**

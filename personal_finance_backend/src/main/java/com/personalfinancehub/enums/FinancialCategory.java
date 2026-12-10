@@ -35,4 +35,18 @@ public enum FinancialCategory {
     public TransactionType getTransactionType() {
         return transactionType;
     }
+
+    /**
+     * Reports whether an expense category is an essential need (housing, bills, food at
+     * home, health, insurance, education, commuting) rather than a discretionary want.
+     *
+     * @return {@code true} for essential expense categories; {@code false} otherwise,
+     *         including every income category
+     */
+    public boolean isEssential() {
+        return switch (this) {
+            case HOUSING, UTILITIES, GROCERIES, HEALTHCARE, INSURANCE, EDUCATION, TRANSPORT -> true;
+            default -> false;
+        };
+    }
 }

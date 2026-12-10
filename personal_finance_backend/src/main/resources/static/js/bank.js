@@ -221,11 +221,12 @@
                 ? `${typeLabel} ····${account.lastFourDigits}`
                 : typeLabel;
             label.append(name, bank);
-            if (account.accountType !== "BANK") {
-                const balance = document.createElement("span");
-                balance.textContent = `Balance: ${formatCurrency(account.currentBalance, "INR")}`;
-                label.append(balance);
-            }
+            const balance = document.createElement("span");
+            balance.textContent = account.accountType === "BANK"
+                ? `Balance from recorded transactions: ${formatCurrency(account.currentBalance, "INR")}`
+                : `Balance: ${formatCurrency(account.currentBalance, "INR")}`;
+            balance.classList.add("privacy-sensitive");
+            label.append(balance);
             if (account.accountType === "FIXED_DEPOSIT") {
                 const details = document.createElement("span");
                 details.textContent =

@@ -21,14 +21,24 @@ import java.time.Instant;
 @Entity
 @Table(name = "investment_accounts", uniqueConstraints = {
         @UniqueConstraint(
-                name = "uq_investment_account_platform_name",
-                columnNames = {"platform_id", "account_name"})
+                name = "uq_investment_account_owner_platform_name",
+                columnNames = {"owner_id", "platform_id", "account_name"})
 })
 public class InvestmentAccount {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    /**
+     * Owning user. Hibernate fills it from the signed-in user on insert and adds
+     * {@code owner_id = <current user>} to every query, so users only see their own rows.
+     * Rows that existed before sign-in get -1 (unclaimed) until the first user registers.
+     */
+    @org.hibernate.annotations.TenantId
+    @org.hibernate.annotations.ColumnDefault("-1")
+    @jakarta.persistence.Column(name = "owner_id", updatable = false)
+    private Long ownerId;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "platform_id", nullable = false)
@@ -71,6 +81,10 @@ public class InvestmentAccount {
     @PreUpdate
     void onUpdate() {
         updatedAt = Instant.now();
+    }
+
+    public Long getOwnerId() {
+        return ownerId;
     }
 
     public Long getId() {

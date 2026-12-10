@@ -46,6 +46,12 @@ public class InvestmentStockTransactionServiceImpl
             Long holdingId,
             StockTransactionRequest request) {
         InvestmentHolding holding = requireCurrentHolding(holdingId);
+        requirePositionNeverNegative(
+                transactionRepository.findAllByAccount_IdAndAsset_IdOrderByTransactionDateAscIdAsc(
+                        holding.getSnapshot().getAccount().getId(), holding.getAsset().getId()),
+                null,
+                new PositionChange(Long.MAX_VALUE, request.transactionDate(),
+                        signed(request.type(), request.quantity())));
         transactionRepository.save(new InvestmentStockTransaction(
                 holding.getSnapshot().getAccount(),
                 holding.getAsset(),
@@ -64,6 +70,11 @@ public class InvestmentStockTransactionServiceImpl
         InvestmentStockTransaction transaction = transactionRepository.findById(transactionId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Stock transaction not found: " + transactionId));
+        requirePositionNeverNegative(
+                siblings(transaction),
+                transaction.getId(),
+                new PositionChange(transaction.getId(), request.transactionDate(),
+                        signed(request.type(), request.quantity())));
         transaction.update(
                 request.type(),
                 request.transactionDate(),
@@ -78,6 +89,7 @@ public class InvestmentStockTransactionServiceImpl
         InvestmentStockTransaction transaction = transactionRepository.findById(transactionId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Stock transaction not found: " + transactionId));
+        requirePositionNeverNegative(siblings(transaction), transaction.getId(), null);
         transactionRepository.delete(transaction);
     }
 
@@ -127,5 +139,49 @@ public class InvestmentStockTransactionServiceImpl
                 transaction.getQuantity(),
                 transaction.getPricePerShare(),
                 transaction.getTotalAmount());
+    }
+
+    private List<InvestmentStockTransaction> siblings(InvestmentStockTransaction transaction) {
+        return transactionRepository.findAllByAccount_IdAndAsset_IdOrderByTransactionDateAscIdAsc(
+                transaction.getAccount().getId(), transaction.getAsset().getId());
+    }
+
+    private static BigDecimal signed(StockTransactionType type, BigDecimal quantity) {
+        return type == StockTransactionType.BUY ? quantity : quantity.negate();
+    }
+
+    /**
+     * Replays the trade history in date order, with {@code excludedId} removed and
+     * {@code change} applied, and rejects it if shares held ever drop below zero.
+     */
+    private static void requirePositionNeverNegative(
+            List<InvestmentStockTransaction> existing,
+            Long excludedId,
+            PositionChange change) {
+        List<PositionChange> changes = new java.util.ArrayList<>();
+        existing.stream()
+                .filter(transaction -> !transaction.getId().equals(excludedId))
+                .map(transaction -> new PositionChange(
+                        transaction.getId(),
+                        transaction.getTransactionDate(),
+                        signed(transaction.getType(), transaction.getQuantity())))
+                .forEach(changes::add);
+        if (change != null) {
+            changes.add(change);
+        }
+        changes.sort(java.util.Comparator.comparing(PositionChange::date)
+                .thenComparing(PositionChange::order));
+        BigDecimal held = BigDecimal.ZERO;
+        for (PositionChange item : changes) {
+            held = held.add(item.quantity());
+            if (held.signum() < 0) {
+                throw new IllegalArgumentException(
+                        "Sell quantity exceeds the shares held on " + item.date()
+                                + ". Record the matching buy first.");
+            }
+        }
+    }
+
+    private record PositionChange(Long order, java.time.LocalDate date, BigDecimal quantity) {
     }
 }

@@ -153,10 +153,19 @@ public class BankStatementServiceImpl implements BankStatementService {
             }
             BigDecimal debit = parseAmount(debitText, errors, "Debit");
             BigDecimal credit = parseAmount(creditText, errors, "Credit");
+            // Many bank exports print 0.00 in the unused column; that is not an amount.
+            if (debit != null && credit != null) {
+                if (debit.signum() == 0 && credit.signum() != 0) {
+                    debit = null;
+                } else if (credit.signum() == 0 && debit.signum() != 0) {
+                    credit = null;
+                }
+            }
             if ((debit == null) == (credit == null)) {
                 errors.add("Enter an amount in either debit or credit, but not both.");
             }
             BigDecimal amount = debit != null ? debit : credit;
+            boolean isDebit = debit != null || (credit == null && debitEntered);
             if (amount != null && amount.signum() <= 0) {
                 errors.add("Amount must be greater than zero.");
             }
@@ -168,8 +177,8 @@ public class BankStatementServiceImpl implements BankStatementService {
                     date,
                     description,
                     amount,
-                    debitEntered ? TransactionType.EXPENSE : TransactionType.INCOME,
-                    debitEntered ? FinancialCategory.OTHER_EXPENSE
+                    isDebit ? TransactionType.EXPENSE : TransactionType.INCOME,
+                    isDebit ? FinancialCategory.OTHER_EXPENSE
                             : FinancialCategory.OTHER_INCOME,
                     List.copyOf(errors)));
         }

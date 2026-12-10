@@ -8,8 +8,8 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-import jakarta.persistence.UniqueConstraint;
 import java.math.BigDecimal;
+import org.hibernate.annotations.ColumnDefault;
 import java.time.LocalDate;
 
 @Entity
@@ -19,6 +19,16 @@ public class BankAccount {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    /**
+     * Owning user. Hibernate fills it from the signed-in user on insert and adds
+     * {@code owner_id = <current user>} to every query, so users only see their own rows.
+     * Rows that existed before sign-in get -1 (unclaimed) until the first user registers.
+     */
+    @org.hibernate.annotations.TenantId
+    @org.hibernate.annotations.ColumnDefault("-1")
+    @jakarta.persistence.Column(name = "owner_id", updatable = false)
+    private Long ownerId;
 
     @Column(name = "bank_name", nullable = false, length = 100)
     private String bankName;
@@ -33,6 +43,8 @@ public class BankAccount {
     @Column(name = "account_type", length = 20)
     private BankAccountType accountType;
 
+    // The default lets schema updates add this column to tables that already hold rows.
+    @ColumnDefault("0")
     @Column(name = "opening_balance", nullable = false, precision = 19, scale = 2)
     private BigDecimal openingBalance = BigDecimal.ZERO;
 
@@ -65,6 +77,10 @@ public class BankAccount {
         this.openingBalance = openingBalance;
         this.annualInterestRate = annualInterestRate;
         this.maturityDate = maturityDate;
+    }
+
+    public Long getOwnerId() {
+        return ownerId;
     }
 
     public Long getId() {

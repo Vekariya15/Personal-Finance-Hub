@@ -27,4 +27,15 @@ public interface InvestmentHoldingService {
     HoldingSnapshotResponse updateHolding(Long holdingId, ManualHoldingRequest request);
 
     void deleteHolding(Long holdingId);
+
+    /**
+     * Values the portfolio at each month end in an inclusive range (the last point is
+     * {@code toDate}), using every active account's latest snapshot on or before it.
+     *
+     * @param fromDate inclusive start
+     * @param toDate inclusive end
+     * @return points ordered by date then currency
+     */
+    List<com.personalfinancehub.investment.holding.dto.PortfolioHistoryPoint> getPortfolioHistory(
+            java.time.LocalDate fromDate, java.time.LocalDate toDate);
 }

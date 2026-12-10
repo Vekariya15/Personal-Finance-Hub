@@ -42,9 +42,12 @@ public class FinnhubStockService implements StockService {
 
     public FinnhubStockService(
             @Value("${finnhub.api.url:https://finnhub.io/api/v1}") String apiUrl,
-            @Value("${finnhub.api.key:YOUR_FINNHUB_API_KEY}") String apiKey,
+            @Value("${finnhub.api.key:}") String apiKey,
             FinnhubTickerLookup tickerLookup) {
-        this.restClient = RestClient.builder().baseUrl(apiUrl).build();
+        this.restClient = RestClient.builder()
+                .baseUrl(apiUrl)
+                .defaultHeader("X-Finnhub-Token", apiKey == null ? "" : apiKey.trim())
+                .build();
         this.apiKey = apiKey;
         this.tickerLookup = tickerLookup;
     }
@@ -153,7 +156,6 @@ public class FinnhubStockService implements StockService {
                 .uri(uriBuilder -> uriBuilder
                         .path("/quote")
                         .queryParam("symbol", ticker)
-                        .queryParam("token", apiKey)
                         .build())
                 .retrieve()
                 .body(FinnhubQuoteResponse.class);

@@ -30,6 +30,16 @@ public class InvestmentHoldingImport {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /**
+     * Owning user. Hibernate fills it from the signed-in user on insert and adds
+     * {@code owner_id = <current user>} to every query, so users only see their own rows.
+     * Rows that existed before sign-in get -1 (unclaimed) until the first user registers.
+     */
+    @org.hibernate.annotations.TenantId
+    @org.hibernate.annotations.ColumnDefault("-1")
+    @jakarta.persistence.Column(name = "owner_id", updatable = false)
+    private Long ownerId;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "account_id", nullable = false)
     private InvestmentAccount account;
@@ -102,6 +112,10 @@ public class InvestmentHoldingImport {
         if (createdAt == null) {
             createdAt = Instant.now();
         }
+    }
+
+    public Long getOwnerId() {
+        return ownerId;
     }
 
     public Long getId() {

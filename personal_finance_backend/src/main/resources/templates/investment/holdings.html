@@ -6,8 +6,8 @@
     <meta name="theme-color" content="#172554">
     <title>Investments | Personal Finance Hub</title>
     <link rel="stylesheet" th:href="@{/css/finance.css}">
-    <link rel="stylesheet" th:href="@{/css/investment.css(v=11)}">
-    <script th:src="@{/js/investment.js(v=13)}" defer></script>
+    <link rel="stylesheet" th:href="@{/css/investment.css(v=12)}">
+    <script th:src="@{/js/investment.js(v=15)}" defer></script>
 </head>
 <body data-page-kind="investment-dashboard">
 <div class="app-shell">
@@ -45,9 +45,14 @@
                     <p class="summary-caption">Shown separately by currency</p>
                 </article>
                 <article class="summary-card portfolio-currency-card">
-                    <div class="summary-card-top"><span class="summary-icon investment-icon" aria-hidden="true">$</span><span class="summary-period">MARKET VALUE</span></div>
+                    <div class="summary-card-top"><span class="summary-icon investment-icon" aria-hidden="true">$</span><span class="summary-period">CURRENT VALUE</span></div>
                     <div id="market-totals"><p class="summary-amount">Loading…</p></div>
                     <p class="summary-caption">No currency conversion applied</p>
+                </article>
+                <article class="summary-card portfolio-currency-card">
+                    <div class="summary-card-top"><span class="summary-icon investment-icon" aria-hidden="true">±</span><span class="summary-period">TOTAL P&amp;L</span></div>
+                    <div id="pnl-totals"><p class="summary-amount">Loading…</p></div>
+                    <p class="summary-caption">Current value minus invested</p>
                 </article>
             </section>
 
@@ -77,22 +82,30 @@
                         <button class="button button-primary" id="add-holding-button" type="button">Add holding(s)</button>
                     </div>
                 </div>
+                <div class="price-status-bar" id="price-status-bar">
+                    <p class="price-status-text" id="price-status" aria-live="polite">Checking price sources…</p>
+                    <label class="price-auto-refresh" for="price-auto-refresh">
+                        <input id="price-auto-refresh" type="checkbox" checked>
+                        <span id="price-auto-refresh-label">Auto-refresh prices</span>
+                    </label>
+                </div>
                 <div class="table-wrap">
                     <table class="transaction-table investment-table">
                         <thead><tr>
                             <th scope="col">Asset</th><th scope="col">Market</th><th scope="col">Broker / account</th>
-                            <th scope="col">Quantity</th><th scope="col">Avg. price</th><th scope="col">Invested</th>
+                            <th scope="col">Quantity</th><th scope="col">Purchase price<span class="th-note">avg.</span></th>
+                            <th scope="col">Current price</th><th scope="col">Invested</th>
                             <th scope="col">
                                 <span class="market-value-heading">
-                                    <span>Market value</span>
+                                    <span>Current value</span>
                                     <button class="market-value-refresh" id="refresh-market-values" type="button"
-                                            aria-label="Refresh market values" title="Refresh market values">
+                                            aria-label="Refresh prices now" title="Refresh prices now">
                                         <span aria-hidden="true">↻</span>
                                     </button>
                                 </span>
-                            </th><th scope="col">As of</th><th scope="col">Actions</th>
+                            </th><th scope="col">P&amp;L</th><th scope="col">Price as of</th><th scope="col">Actions</th>
                         </tr></thead>
-                        <tbody id="holdings-list"><tr><td class="table-message" colspan="9">Loading holdings…</td></tr></tbody>
+                        <tbody id="holdings-list"><tr><td class="table-message" colspan="11">Loading holdings…</td></tr></tbody>
                     </table>
                 </div>
                 <div class="investment-empty-state" id="holdings-empty" hidden>

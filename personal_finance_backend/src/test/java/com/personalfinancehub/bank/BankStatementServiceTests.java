@@ -84,6 +84,31 @@ class BankStatementServiceTests {
     }
 
     @Test
+    void treatsZeroInTheUnusedColumnAsEmpty() {
+        String csv = """
+                Tran Date,Particulars,DR,CR
+                02-10-2026,Salary credit,0.00,"75,000.00"
+                03-10-2026,Card payment,"1,250.00",0.00
+                04-10-2026,Balance line,0.00,0.00
+                """;
+        BankStatementServiceImpl service = new BankStatementServiceImpl(
+                mock(BankAccountRepository.class),
+                mock(FinancialTransactionRepository.class));
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "statement.csv", "text/csv", csv.getBytes(StandardCharsets.UTF_8));
+
+        BankStatementPreviewResponse response = service.preview(file);
+
+        assertEquals(TransactionType.INCOME, response.rows().get(0).transactionType());
+        assertEquals(0, new BigDecimal("75000.00").compareTo(response.rows().get(0).amount()));
+        assertTrue(response.rows().get(0).validationErrors().isEmpty());
+        assertEquals(TransactionType.EXPENSE, response.rows().get(1).transactionType());
+        assertEquals(0, new BigDecimal("1250.00").compareTo(response.rows().get(1).amount()));
+        assertTrue(response.rows().get(1).validationErrors().isEmpty());
+        assertTrue(!response.rows().get(2).validationErrors().isEmpty());
+    }
+
+    @Test
     void importsCreditWithAnIncomeCategory() {
         BankAccountRepository accounts = mock(BankAccountRepository.class);
         FinancialTransactionRepository transactions = mock(FinancialTransactionRepository.class);
